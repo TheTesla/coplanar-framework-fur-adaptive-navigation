@@ -143,6 +143,17 @@ class _Problem:
                 here += [(z3.Not(self.rows[r, k]), cap) for k in range(maxrows[r])]
                 self.need(f"capacity:{r}", z3.PbLe(here, full),
                           f"{dev.label}: in die Leiste '{r}' passen höchstens {full} Knöpfe")
+            if r in ("left", "right"):
+                # Side bars only get the height that horizontal bars and docked panes leave over.
+                for ctx in self.contexts:
+                    used = [(self.var[i][f"bar:{r}"][0], slot) for i in sorted(ctx)]
+                    if r in self.more:
+                        used.append((self.more[r], slot))
+                    used += [(v, slot * maxrows[r]) for (q, _), v in self.rows.items() if q in ("top", "bottom")]
+                    used += [(v, c["size"] * maxrows[r]) for i in sorted(ctx) for v, _, c in self.var[i].values()
+                             if c["kind"] == "docked" and c["edge"] in ("top", "bottom")]
+                    self.need(f"capacity:{r}", z3.PbLe(used, dev.height * maxrows[r]),
+                              f"{dev.label}: in die Leiste '{r}' passen höchstens {full} Knöpfe")
         for name, edges, total, least in (("width", ("left", "right"), dev.width, app.canvas_min[0]),
                                           ("height", ("top", "bottom"), dev.height, app.canvas_min[1])):
             bars = [(v, slot) for (r, _), v in self.rows.items() if r in edges]

@@ -61,6 +61,13 @@ def test_mistakes_in_the_spec_are_named(change, message):
         make(change)
 
 
+def test_broken_yaml_is_a_spec_error(tmp_path):
+    f = tmp_path / "a.yaml"
+    f.write_text("actions:\n  a: {when: x in ('b', 'c'), label: d}\n")
+    with pytest.raises(SpecError, match="a.yaml"):
+        load_app(f)
+
+
 def test_exclusive_guards_and_contexts():
     app, _ = make()
     g = {i: a.guard for i, a in app.actions.items()}
@@ -150,6 +157,18 @@ def test_pane_is_docked_or_gets_an_opener():
     narrow = design(*make(pane, lambda d: d.update(width=120)))
     assert wide.panes["p"] == "full" and narrow.panes["p"] == "sheet"
     assert {c["kind"] for c in narrow.placements["open_p"]} & {"bar", "menu"}
+
+
+def test_side_bar_leaves_room_for_docked_panes():
+    pane = lambda a: a.update(panes={"p": {"weight": 100, "variants": {"strip": {"edge": "bottom", "size": 120}}}})
+    app, dev = make(pane, lambda d: d.update(regions={"left": {"rows": 1, "cost": 600}}, clutter=1, menu=None))
+    plan = design(app, dev, force="docked(open_p)")
+    for ctx in plan.contexts:
+        assert sum(i in ctx for i in plan.bars["left"]["actions"]) * dev.slot + 120 <= dev.height
+    with pytest.raises(Infeasible):         # three controls of 50 px and 160 px of pane do not fit into 300 px
+        tall = lambda a: a.update(panes={"p": {"variants": {"strip": {"edge": "bottom", "size": 160}}}})
+        design(*make(tall, lambda d: d.update(regions={"left": {"rows": 1, "cost": 600}}, menu=None, gestures={})),
+               force="docked(open_p)")
 
 
 def test_previous_plan_keeps_positions():

@@ -1,0 +1,84 @@
+# Studio: Folien, Schaltplan, Schaltschrank-Layout und Klemmplan in einer Anwendung.
+# Diese Datei beschreibt die gesamte Bedienung; src/app.js führt nur Befehle aus.
+id: studio
+label: Studio
+
+state:
+  mode: {enum: [edit, text, show], initial: edit}
+  tool: {enum: [select, wire, place], initial: select}
+  selection: {enum: [none, part, wire, text, shape, many], initial: none}
+invariant: implies(mode != 'edit', tool == 'select' and selection == 'none') and implies(tool != 'select', selection == 'none')
+home: mode == 'edit' and tool == 'select'
+
+canvas: {min: [200, 190], weight: 500}
+
+actions:
+  undo: {label: Rückgängig, group: file, weight: 35, importance: essential, when: mode == 'edit', then: {tool: select, selection: none}, gestures: {two_finger_tap: 1.0}, inverse: redo, shortcut: Ctrl+Z}
+  redo: {label: Wiederholen, group: file, weight: 8, when: mode == 'edit', then: {tool: select, selection: none}, gestures: {three_finger_tap: 1.0}, inverse: undo, alternate_of: undo, shortcut: Ctrl+Y}
+  new:  {label: Neu oder Beispiel öffnen, group: file, weight: 4, when: mode == 'edit'}
+  open: {label: Datei öffnen, group: file, weight: 4, when: mode == 'edit', shortcut: Ctrl+O}
+  save: {label: Als Datei sichern, group: file, weight: 6, importance: essential, when: mode == 'edit', shortcut: Ctrl+S}
+
+  play:      {label: Vorführen, group: show, weight: 25, importance: essential, when: mode == 'edit', then: {mode: show, tool: select, selection: none}, shortcut: F5}
+  stop_show: {label: Vorführung beenden, group: show, weight: 8, importance: essential, when: mode == 'show', then: {mode: edit}, shortcut: Escape}
+  prev_step: {label: Schritt zurück, group: show, weight: 25, importance: essential, when: mode == 'show', gestures: {swipe_right: 1.0}, inverse: next_step, shortcut: ArrowLeft}
+  next_step: {label: Nächster Schritt, group: show, weight: 90, importance: essential, when: mode == 'show', gestures: {swipe_left: 1.0}, inverse: prev_step, shortcut: ArrowRight}
+
+  t_select: {label: Auswählen, group: tools, weight: 30, importance: essential, when: mode == 'edit' and tool != 'select', then: {tool: select}, shortcut: Escape}
+  t_wire:   {label: Leitung ziehen, group: tools, weight: 40, when: mode == 'edit' and tool != 'wire', then: {tool: wire, selection: none}, shortcut: w}
+  simulate: {label: Strom ein / aus, group: tools, weight: 30, when: mode == 'edit', shortcut: F2}
+
+  edit_text: {label: Text oder Wert ändern, group: object, weight: 28, when: "selection in ('text', 'part')", then: {mode: text, selection: none}, gestures: {double_tap: 1.0}, shortcut: Enter}
+  done_text: {label: Fertig, group: object, weight: 30, importance: essential, when: mode == 'text', then: {mode: edit}, shortcut: Escape}
+  rotate:    {label: Drehen, group: object, weight: 28, when: "selection in ('part', 'many')", shortcut: r}
+  delete:    {label: Löschen, group: object, weight: 22, when: selection != 'none', then: {selection: none}, danger: true, shortcut: Delete}
+  duplicate: {label: Duplizieren, group: object, weight: 14, when: selection != 'none', shortcut: Ctrl+D}
+  animate:   {label: Animation hinzufügen, group: object, weight: 16, when: selection != 'none', shortcut: a}
+  to_front:  {label: Nach vorn, group: object, weight: 5, when: selection != 'none'}
+  to_back:   {label: Nach hinten, group: object, weight: 4, when: selection != 'none', alternate_of: to_front}
+  to_layout: {label: Im Schaltschrank zeigen, group: object, weight: 18, when: "mode == 'edit' and tool == 'select' and selection in ('none', 'part', 'many')", shortcut: l}
+
+  next_page: {label: Nächste Seite, group: pages, weight: 20, when: mode == 'edit' and tool == 'select' and selection == 'none', gestures: {swipe_left: 1.0}, inverse: prev_page, shortcut: PageDown}
+  prev_page: {label: Vorige Seite, group: pages, weight: 15, when: mode == 'edit' and tool == 'select' and selection == 'none', gestures: {swipe_right: 1.0}, inverse: next_page, shortcut: PageUp}
+  add_page:  {label: Neue Seite, group: pages, weight: 10, when: mode == 'edit' and selection == 'none', shortcut: Ctrl+M}
+  dup_page:  {label: Seite duplizieren, group: pages, weight: 4, when: mode == 'edit' and selection == 'none', alternate_of: add_page}
+  del_page:  {label: Seite löschen, group: pages, weight: 2, when: mode == 'edit' and selection == 'none', danger: true}
+
+  export_terminals: {label: Klemmplan exportieren, group: export, weight: 10, when: mode == 'edit' and selection == 'none', shortcut: Ctrl+E}
+  export_netlist:   {label: SPICE-Netzliste, group: export, weight: 4, when: mode == 'edit' and selection == 'none', alternate_of: export_terminals}
+  export_svg:       {label: Seite als SVG, group: export, weight: 4, when: mode == 'edit' and selection == 'none'}
+
+  zoom_in:  {label: Vergrößern, group: view, weight: 25, gestures: {pinch_out: 1.0}, when: mode == 'edit', inverse: zoom_out, shortcut: "+"}
+  zoom_out: {label: Verkleinern, group: view, weight: 25, gestures: {pinch_in: 1.0}, when: mode == 'edit', inverse: zoom_in, shortcut: "-"}
+  zoom_fit: {label: Ganze Seite, group: view, weight: 14, gestures: {double_tap: 0.9}, when: mode == 'edit', shortcut: "0"}
+
+events:
+  pick_item:   {label: Baustein wählen, when: mode == 'edit', then: {tool: place, selection: none}}
+  placed:      {label: Baustein abgelegt, when: tool == 'place', then: {tool: select, selection: part}}
+  tap_part:    {label: Bauteil antippen, when: mode == 'edit' and tool == 'select', then: {selection: part}}
+  tap_wire:    {label: Leitung antippen, when: mode == 'edit' and tool == 'select', then: {selection: wire}}
+  tap_text:    {label: Text antippen, when: mode == 'edit' and tool == 'select', then: {selection: text}}
+  tap_shape:   {label: Form antippen, when: mode == 'edit' and tool == 'select', then: {selection: shape}}
+  lasso:       {label: Mehrere auswählen, when: mode == 'edit' and tool == 'select', then: {selection: many}}
+  tap_nothing: {label: Leere Fläche antippen, when: selection != 'none', then: {selection: none}}
+
+reserves:
+  - {gestures: [swipe_left, swipe_right, swipe_up, swipe_down], when: tool != 'select', reason: ein Finger zieht Leitungen}
+  - {gestures: [double_tap], when: tool != 'select', reason: Tippen setzt Punkte}
+
+panes:
+  library:
+    {label: Bausteine, weight: 50, when: mode == 'edit',
+     variants: {full: {edge: left, size: 196}, strip: {edge: bottom, size: 76, value: 0.7}}}
+  props:
+    {label: Eigenschaften, weight: 30, when: mode == 'edit', variants: {full: {edge: right, size: 256}}}
+  pages:
+    {label: Seiten, weight: 16, when: mode == 'edit', variants: {strip: {edge: bottom, size: 88}}}
+  terminals:
+    {label: Klemmplan, weight: 10, when: mode == 'edit', variants: {full: {edge: right, size: 300}}}
+
+rules:
+  - {id: play-visible, expr: button(play), because: Vorführen ist das Ziel und soll immer sichtbar sein}
+  - {id: delete-visible, expr: button(delete), when: not keyboard, because: Ohne Tastatur gibt es keine Entf-Taste}
+  - {id: flat-screen, expr: "not on(open_pages, strip)", when: height < 400, because: Quer gehaltene Handys haben keine Höhe übrig}
+  - {id: flat-library, expr: not docked(open_props), when: height < 400, because: Bausteine sind quer wichtiger als Eigenschaften}

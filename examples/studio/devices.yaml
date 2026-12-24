@@ -1,0 +1,61 @@
+# Smallest screens for which each plan is guaranteed to fit. Costs as in coplanar/data/devices.yaml.
+phone:
+  label: Handy hochkant
+  width: 340
+  height: 540
+  slot: 48
+  inputs: [touch]
+  regions: {top: {rows: 1, cost: 950}, bottom: {rows: 1, cost: 600}}
+  gestures: &touch
+    swipe_left:       {cost: 350, opposite: swipe_right}
+    swipe_right:      {cost: 350, opposite: swipe_left}
+    pinch_in:         {cost: 450, opposite: pinch_out}
+    pinch_out:        {cost: 450, opposite: pinch_in}
+    double_tap:       {cost: 400}
+    two_finger_tap:   {cost: 500, opposite: three_finger_tap}
+    three_finger_tap: {cost: 600, opposite: two_finger_tap}
+  gesture_budget: 4
+  menu: {cost: 1900, max: 40}
+  alternate_cost: 1100
+  clutter: 2500
+  may_omit: [optional]
+phone_wide:
+  label: Handy quer
+  width: 580
+  height: 300
+  slot: 48
+  inputs: [touch]
+  regions: {left: {rows: 1, cost: 600}, right: {rows: 1, cost: 600}}
+  gestures: *touch
+  gesture_budget: 4
+  menu: {cost: 1900, max: 40}
+  alternate_cost: 1100
+  clutter: 2500
+  may_omit: [optional]
+tablet:
+  label: Tablet
+  width: 720
+  height: 640
+  slot: 48
+  inputs: [touch, pen]
+  regions: {top: {rows: 1, cost: 750}, left: {rows: 1, cost: 650}}
+  gestures: *touch
+  gesture_budget: 5
+  menu: {cost: 1800, max: 60}
+  alternate_cost: 1100
+  clutter: 1500
+  may_omit: [optional]
+desktop:
+  label: Desktop
+  width: 1000
+  height: 600
+  slot: 40
+  inputs: [mouse, keyboard]
+  regions: {top: {rows: 1, cost: 800}}
+  gestures: {double_tap: {cost: 450}}
+  gesture_budget: 4
+  menu: {cost: 1700, max: 200}
+  alternate_cost: 1300
+  shortcut_cost: 1000
+  clutter: 400
+  may_omit: []

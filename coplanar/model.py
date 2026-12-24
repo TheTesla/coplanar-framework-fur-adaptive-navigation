@@ -269,8 +269,18 @@ def app_from_dict(d: dict) -> App:
     return app
 
 
+def _yaml(text: str, origin: str) -> dict:
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        raise SpecError(f"{origin} is not valid YAML (texts containing commas need quotes): {e}") from None
+    if not isinstance(data, dict):
+        raise SpecError(f"{origin} does not contain a mapping")
+    return data
+
+
 def load_app(path: str | Path) -> App:
-    return app_from_dict(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+    return app_from_dict(_yaml(Path(path).read_text(encoding="utf-8"), str(path)))
 
 
 def devices_from_dict(d: dict) -> dict[str, Device]:
@@ -286,7 +296,7 @@ def devices_from_dict(d: dict) -> dict[str, Device]:
 def load_devices(path: str | Path | None = None) -> dict[str, Device]:
     text = Path(path).read_text(encoding="utf-8") if path else \
         resources.files("coplanar").joinpath("data/devices.yaml").read_text(encoding="utf-8")
-    return devices_from_dict(yaml.safe_load(text))
+    return devices_from_dict(_yaml(text, str(path or "devices.yaml")))
 
 
 def available(a: Action, dev: Device) -> bool:

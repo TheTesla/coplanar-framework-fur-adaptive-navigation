@@ -4,3 +4,4 @@ __pycache__/
 build/
 *.zip
 demo.html
+examples/studio/studio.html

@@ -33,7 +33,13 @@ make test
 ```
 
 z3 läuft beim Bauen oder einmalig beim Gerätewechsel. Zur Laufzeit genügt das JSON. Der Interpreter dafür ist
-klein: `runtime.py` in Python, die Funktion `ev` in `data/viewer.html` in JavaScript.
+klein: `runtime.py` in Python, `data/coplanar.js` in JavaScript.
+
+## Beispielanwendung
+
+[`examples/studio`](examples/studio) ist ein vollständiger kleiner Editor, dessen Bedienung ganz aus COPLANAR kommt:
+Folien, Schaltplan mit Simulation, Schaltschrank und Klemmplan auf einem Blatt. `make studio` baut ihn als eine
+HTML-Datei. `coplanar/data/coplanar.js` ist die Laufzeit für eigene Web-Oberflächen.
 
 ## Wofür der Solver gebraucht wird
 
