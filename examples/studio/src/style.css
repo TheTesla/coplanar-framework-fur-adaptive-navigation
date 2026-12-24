@@ -48,7 +48,10 @@ dialog .btns{display:flex;flex-wrap:wrap;gap:8px}dialog .list button{display:blo
 .hit{fill:transparent;stroke:transparent}.sel{fill:none;stroke:#e4002b;stroke-width:1.500;stroke-dasharray:6 4;pointer-events:none}.same{fill:#e4002b22;stroke:#e4002b;pointer-events:none}
 .grip{fill:#e4002b;stroke:#fff;stroke-width:2;cursor:nwse-resize}.ghost{opacity:.55;pointer-events:none}
 .show #canvas{background:#000}.cam{transform-origin:0 0}.show .cam{transition:transform .9s cubic-bezier(.4,0,.2,1)}.show [data-id]{cursor:default}.show .press{cursor:pointer}
-.spin{animation:spin 1.200s linear infinite}
+.spin{animation:spin 1.200s linear var(--t,0s) infinite}
+.check{display:flex;gap:8px;align-items:center;color:var(--ink);min-height:40px}.check input{width:22px;min-height:22px;flex:none;accent-color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.chips button{border:1px solid var(--grey);min-height:36px;padding:2px 10px}.chips .on{background:var(--ink);color:var(--bg)}
+dialog ul{margin:0;padding-left:20px}dialog .btns+.scroll{margin-top:12px}
 .fx-fade{animation:fade .7s both}.fx-fly{animation:fly .7s cubic-bezier(.2,.8,.2,1) both}.fx-draw .w{stroke-dasharray:1;animation:draw 1s both}.fx-pulse{animation:pulse .6s 3 alternate}.fx-flow .w{stroke-dasharray:.03 .03;animation:flow 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes fade{from{opacity:0}}@keyframes fly{from{opacity:0;transform:translateX(-300px)}}@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes pulse{to{opacity:.25}}@keyframes flow{to{stroke-dashoffset:-.06}}
 @media(prefers-reduced-motion:reduce){.spin,[class*=fx-],[class*=fx-] .w{animation:none!important}.show .cam{transition:none}}

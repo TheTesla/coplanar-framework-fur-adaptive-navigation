@@ -12,14 +12,25 @@ const LIB = {
   terminal:{name: 'Klemme', pre: 'X', val: '1', pins: ['außen', 'innen']},
   res:     {name: 'Widerstand', pre: 'R', val: '1k', pins: ['1', '2']},
   cap:     {name: 'Kondensator', pre: 'C', val: '100n', pins: ['1', '2']},
+  ac:      {name: 'Wechselspannung', pre: 'G', val: '10V 50Hz', pins: ['~', '-']},
+  pulse:   {name: 'Rechteckspannung', pre: 'G', val: '5V 1kHz', pins: ['+', '-']},
+  ind:     {name: 'Spule (Drossel)', pre: 'L', val: '10m', pins: ['1', '2']},
+  diode:   {name: 'Diode', pre: 'D', val: '', pins: ['A', 'K']},
+  npn:     {name: 'NPN-Transistor', pre: 'T', val: '100', pins: ['B', 'C', 'E'], at: [[-30, 0], [0, -30], [0, 30]]},
+  block:   {name: 'Baugruppe', pre: 'A', val: '', pins: []},
   pot:     {name: 'Potenzial', pre: '', val: 'L+', pins: ['']},
 };
 const isSwitch = t => t === 'no' || t === 'nc';
-const pinNames = o => o.t === 'contact' && /^[^/]+\/[^/]+$/.test(o.val || '') ? o.val.split('/') : LIB[o.t].pins;
+const isSource = t => t === 'source' || t === 'ac' || t === 'pulse';
+const pinNames = o => o.t === 'block' ? o.pins.map(p => p[0]) : o.t === 'contact' && /^[^/]+\/[^/]+$/.test(o.val || '') ? o.val.split('/') : LIB[o.t].pins;
 const rot = (x, y, r) => { switch (((r || 0) % 360 + 360) % 360) { case 90: return [-y, x]; case 180: return [-x, -y]; case 270: return [y, -x]; default: return [x, y]; } };
-const pinsOf = o => (o.t === 'pot' ? [[0, 0]] : [[0, -30], [0, 30]]).map(([x, y], i) => {
-  const [a, b] = rot(x, y, o.r), [dx, dy] = rot(0, o.t === 'pot' ? 1 : i ? 1 : -1, o.r);
-  return {x: o.x + a, y: o.y + b, dx, dy, i, name: pinNames(o)[i]};
+const BLOCK_X = 50;
+function blockPins(names) { const l = Math.ceil(names.length / 2); return names.map((n, i) => [n, i < l ? -BLOCK_X : BLOCK_X, ((i < l ? i : i - l) * 30) - Math.floor((l - 1) / 2) * 30]); }
+// Pin positions in drawing coordinates; (dx, dy) points away from the body. o.m mirrors top and bottom.
+const pinsOf = o => (o.t === 'pot' ? [[0, 0]] : o.t === 'block' ? o.pins.map(p => [p[1], p[2]]) : LIB[o.t].at || [[0, -30], [0, 30]]).map(([x, y0], i) => {
+  const y = o.m ? -y0 : y0, side = Math.abs(x) >= Math.abs(y) && x !== 0;
+  const [a, b] = rot(x, y, o.r), [dx, dy] = o.t === 'pot' ? rot(0, 1, o.r) : side ? rot(Math.sign(x), 0, o.r) : rot(0, y > 0 ? 1 : -1, o.r);
+  return {x: o.x + a, y: o.y + b, dx: dx || 0, dy: dy || 0, i, name: pinNames(o)[i]};
 });
 const label = (o, pin) => o.t === 'terminal' ? `${o.ref}:${o.val}` : pin ? `${o.ref}:${pin}` : o.ref;
 const onSegment = (p, a, b) => Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) < 1e-6 &&
@@ -36,8 +47,8 @@ function parseValue(s) {
 }
 
 /* Conductors that touch form one net. Crossing wires do not connect, a wire ending on another one does.
-   Potentials with the same name are connected across all pages. */
-function findNets(doc) {
+   Potentials with the same name are connected across all pages. A bridge joins a terminal to the next one. */
+function findNets(doc, bridges = true) {
   const up = new Map(), find = k => { if (!up.has(k)) up.set(k, k); while (up.get(k) !== k) k = up.get(k); return k; };
   const join = (a, b) => { a = find(a); b = find(b); if (a !== b) up.set(b, a); };
   const pins = [];
@@ -50,6 +61,7 @@ function findNets(doc) {
     for (const w of wires) { for (const p of w.pts) join('w|' + w.id, key(...p)); pts.push(w.pts[0], w.pts[w.pts.length - 1]); }
     for (const w of wires) for (const p of pts) if (onWire(p, w)) join('w|' + w.id, key(...p));
   });
+  if (bridges) for (const [a, b] of bridgePairs(doc)) { const pin = o => pins.find(p => p.o === o && p.i === 1).key; join(pin(a), pin(b)); }
   const nets = new Map(); let auto = 0;
   for (const p of pins) {
     p.net = find(p.key);
@@ -62,75 +74,44 @@ function findNets(doc) {
   return {nets, byObj, wire: id => find('w|' + id)};
 }
 
-/* DC operating point by nodal analysis. Relays are iterated until they settle, starting from their
-   previous position, so that a latching circuit really latches. */
-function simulate(doc, pressed = {}, relays = {}) {
-  const net = findNets(doc), parts = symbols(doc).filter(o => o.t !== 'pot');
-  const sources = parts.filter(o => o.t === 'source');
-  if (!sources.length) return null;
-  const ids = [...net.nets.keys()], at = new Map(ids.map((k, i) => [k, i])), N = ids.length;
-  const zero = ids.find(k => net.nets.get(k).pots.has('0V') || net.nets.get(k).pots.has('GND')) || net.byObj[sources[0].id][1];
-  const rated = o => parseValue(o.val) || 24;
-  let k = {...relays}, V, I, settled = false;
-  for (let round = 0; round < 12 && !settled; round++) {
-    const A = ids.map((_, i) => { const r = new Float64Array(N + 1); r[i] = 1e-9; return r; });
-    A[at.get(zero)][at.get(zero)] += 1e6;
-    const g = o => {
-      switch (o.t) {
-        case 'source': return 100;
-        case 'no': return pressed[o.ref] ? 1000 : 0;
-        case 'nc': return pressed[o.ref] ? 0 : 1000;
-        case 'contact': return k[o.ref] ? 1000 : 0;
-        case 'fuse': case 'terminal': return 1000;
-        case 'coil': return 1 / 480; case 'lamp': return 1 / 96; case 'motor': return 1 / 24;
-        case 'res': { const r = parseValue(o.val); return r >= 0 ? 1 / Math.max(r, 1e-3) : 0; }
-      } return 0; };
-    for (const o of parts) {
-      const [a, b] = net.byObj[o.id].map(n => at.get(n)), G = g(o);
-      if (!G || a === b) continue;
-      A[a][a] += G; A[b][b] += G; A[a][b] -= G; A[b][a] -= G;
-      if (o.t === 'source') { const j = G * rated(o); A[a][N] += j; A[b][N] -= j; }
-    }
-    V = gauss(A, N); I = {};
-    for (const o of parts) {
-      const [a, b] = net.byObj[o.id].map(n => V[at.get(n)]);
-      I[o.id] = o.t === 'source' ? 100 * (rated(o) - (a - b)) : (a - b) * g(o);
-      if (o.t === 'source' && net.byObj[o.id][0] === net.byObj[o.id][1]) I[o.id] = 100 * rated(o);
-    }
-    const next = {};
-    for (const o of parts) if (o.t === 'coil') { const [a, b] = net.byObj[o.id]; next[o.ref] = Math.abs(V[at.get(a)] - V[at.get(b)]) > .6 * rated(o); }
-    settled = Object.keys(next).every(r => !!next[r] === !!k[r]); k = next;
-  }
-  const volt = n => at.has(n) ? V[at.get(n)] : 0;
-  return {net, volt, current: I, relays: k, settled, short: sources.some(o => Math.abs(I[o.id]) > 50),
-    drop: o => { const [a, b] = net.byObj[o.id]; return volt(a) - volt(b); }, rated};
-}
-function gauss(A, N) {
-  for (let c = 0; c < N; c++) {
-    let p = c; for (let r = c + 1; r < N; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
-    [A[c], A[p]] = [A[p], A[c]];
-    for (let r = c + 1; r < N; r++) { const f = A[r][c] / A[c][c]; if (f) for (let j = c; j <= N; j++) A[r][j] -= f * A[c][j]; }
-  }
-  const x = new Float64Array(N);
-  for (let r = N - 1; r >= 0; r--) { let s = A[r][N]; for (let j = r + 1; j < N; j++) s -= A[r][j] * x[j]; x[r] = s / A[r][r]; }
-  return x;
-}
-
-/* One row per terminal: what is connected outside, what inside, which potential. */
+const natural = (a, b) => a.localeCompare(b, 'de', {numeric: true});
+const terminals = doc => symbols(doc).filter(o => o.t === 'terminal').sort((a, b) => natural(a.ref, b.ref) || natural(a.val, b.val));
+const bridgePairs = doc => { const t = terminals(doc); return t.flatMap((o, i) => o.br && t[i + 1] && t[i + 1].ref === o.ref ? [[o, t[i + 1]]] : []); };
+/* One row per terminal: bridge, cable and core, what is connected outside and inside, which potential.
+   Targets are wires that really arrive here; what comes over a bridge is shown in its own column. */
 function terminalPlan(doc, net = findNets(doc)) {
-  const cmp = (a, b) => a.localeCompare(b, 'de', {numeric: true});
-  const side = (o, i) => {
-    const n = net.nets.get(net.byObj[o.id][i]);
-    return [...n.pins.filter(p => !(p.o.id === o.id && p.i === i)).map(p => label(p.o, p.pin)).sort(cmp),
-      ...[...n.pots].map(p => 'Potenzial ' + p)].join(', ');
+  const raw = findNets(doc, false), pairs = bridgePairs(doc);
+  const targets = (o, i) => {
+    const n = raw.nets.get(raw.byObj[o.id][i]);
+    return [...n.pins.filter(p => !(p.o.id === o.id && p.i === i)).map(p => label(p.o, p.pin)).sort(natural), ...[...n.pots].map(p => 'Potenzial ' + p)].join(', ');
   };
-  return symbols(doc).filter(o => o.t === 'terminal').sort((a, b) => cmp(a.ref, b.ref) || cmp(a.val, b.val)).map(o => ({
-    strip: o.ref, no: o.val, outside: side(o, 0), inside: side(o, 1),
-    nets: [...new Set(net.byObj[o.id].map(k => net.nets.get(k).name))].join(' / ')}));
+  return terminals(doc).map(o => {
+    const next = pairs.find(p => p[0] === o), prev = pairs.find(p => p[1] === o), c = (doc.cables || {})[o.cab] || {};
+    return {id: o.id, strip: o.ref, no: o.val, bridge: next && prev ? '┼' : next ? '┬' : prev ? '┴' : '', bridgeTo: [prev && prev[0].val, next && next[1].val].filter(Boolean).join(', '),
+      cable: o.cab || '', core: o.core || '', q: c.q || '', outside: targets(o, 0), inside: targets(o, 1), nets: [...new Set(net.byObj[o.id].map(k => net.nets.get(k).name))].join(' / ')};
+  });
+}
+function cablePlan(doc, net) {
+  return terminalPlan(doc, net).filter(r => r.cable).sort((a, b) => natural(a.cable, b.cable)).map(r => ({cable: r.cable, ...{type: '', q: '', len: '', ...(doc.cables || {})[r.cable]}, core: r.core, from: `${r.strip}:${r.no}`, to: r.outside, nets: r.nets}));
+}
+const CORES = ['WH', 'BN', 'GN', 'YE', 'GY', 'PK', 'BU', 'RD', 'BK', 'VT'];   // order of DIN 47100
+/* Selected terminals share one new cable; without a selection every device outside gets its own. */
+function assignCables(doc, ids) {
+  const rows = terminalPlan(doc).filter(r => r.outside && (ids ? ids.has(r.id) : !r.cable)), groups = new Map(), made = [];
+  for (const r of rows) { const k = ids ? '*' : r.outside.split(':')[0]; groups.set(k, [...(groups.get(k) || []), r]); }
+  doc.cables ||= {}; const all = symbols(doc);
+  for (const g of groups.values()) {
+    let n = 1; while (doc.cables['W' + n] || all.some(o => o.cab === 'W' + n)) n++;
+    doc.cables['W' + n] = {type: 'LiYY', q: '0,75', len: ''}; made.push('W' + n);
+    g.forEach((r, i) => Object.assign(all.find(o => o.id === r.id), {cab: 'W' + n, core: CORES[i] || String(i + 1)}));
+  }
+  return made;
 }
 const csvCell = s => { s = String(s); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const terminalCsv = doc => '\ufeff' + [['Leiste', 'Klemme', 'Ziel außen', 'Ziel innen', 'Netz außen / innen'],
-  ...terminalPlan(doc).map(r => [r.strip, r.no, r.outside, r.inside, r.nets])].map(r => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+const csv = rows => '\ufeff' + rows.map(r => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+const terminalCsv = doc => csv([['Leiste', 'Klemme', 'Brücke zu', 'Ziel außen', 'Kabel', 'Ader', 'Querschnitt mm²', 'Ziel innen', 'Netz außen / innen'],
+  ...terminalPlan(doc).map(r => [r.strip, r.no, r.bridgeTo, r.outside, r.cable, r.core, r.q, r.inside, r.nets])]);
+const cableCsv = doc => csv([['Kabel', 'Typ', 'Querschnitt mm²', 'Länge m', 'Ader', 'Von', 'Nach', 'Netz'], ...cablePlan(doc).map(r => [r.cable, r.type, r.q, r.len, r.core, r.from, r.to, r.nets])]);
 
 function check(doc, net = findNets(doc)) {
   const out = [], seen = new Map();
@@ -141,27 +122,8 @@ function check(doc, net = findNets(doc)) {
     net.byObj[o.id].forEach((n, i) => { const x = net.nets.get(n); if (x.pins.length + x.pots.size < 2) out.push(`${label(o)} Anschluss ${pinNames(o)[i]} ist offen`); });
     if (o.t === 'contact' && !symbols(doc).some(c => c.t === 'coil' && c.ref === o.ref)) out.push(`Kontakt ${o.ref} hat keine Spule`);
   }
+  const cores = new Set(); for (const o of terminals(doc)) if (o.cab && o.core) { const k = `${o.cab} Ader ${o.core}`; if (cores.has(k)) out.push(`${k} ist doppelt belegt`); cores.add(k); }
   return out;
-}
-
-/* Resistive DC netlist for ngspice / Qucs-S in the present switch position. */
-function spice(doc, pressed = {}, relays = {}) {
-  const sim = simulate(doc, pressed, relays), net = sim ? sim.net : findNets(doc), k = sim ? sim.relays : {};
-  const first = symbols(doc).find(o => o.t === 'source');
-  const zero = [...net.nets].find(([, n]) => n.pots.has('0V') || n.pots.has('GND'))?.[0] ?? (first && net.byObj[first.id][1]);
-  const num = new Map([...net.nets.keys()].filter(n => n !== zero).map((n, i) => [n, i + 1]));
-  const node = n => n === zero ? 0 : num.get(n), lines = ['* ' + String(doc.title).replace(/\s+/g, ' ')], used = {};
-  for (const [n, i] of num) lines.push(`* Knoten ${i} = ${net.nets.get(n).name}`);
-  const name = (c, o) => { const b = c + label(o).replace(/\W/g, '_'); used[b] = (used[b] || 0) + 1; return used[b] > 1 ? b + '_' + used[b] : b; };
-  for (const o of symbols(doc)) {
-    if (o.t === 'pot') continue;
-    const [a, b] = net.byObj[o.id].map(node), v = parseValue(o.val);
-    const on = {no: pressed[o.ref], nc: !pressed[o.ref], contact: k[o.ref]};
-    if (o.t === 'source') lines.push(`${name('V', o)} ${a} ${b} DC ${v || 24}`);
-    else if (o.t === 'cap') lines.push(`${name('C', o)} ${a} ${b} ${v || 1e-7}`);
-    else lines.push(`${name('R', o)} ${a} ${b} ${o.t === 'res' ? Math.max(v, 1e-3) || 1e12 : {coil: 480, lamp: 96, motor: 24}[o.t] || (o.t in on ? on[o.t] ? 1e-3 : 1e12 : 1e-3)}`);
-  }
-  return [...lines, '.options rshunt=1e12', '.op', '.end', ''].join('\n');
 }
 
 /* Orthogonal route that leaves each pin in the direction the pin points. */
@@ -178,11 +140,22 @@ function route(a, b, da, db) {
   return clean([a, (da ? va : !vb && db) ? [ax, by] : [bx, ay], b]);
 }
 
+function closest(p, w) {
+  let best = w.pts[0], d = Infinity;
+  w.pts.forEach((b, i) => { if (!i) return; const a = w.pts[i - 1], q = [0, 1].map(c => Math.max(Math.min(a[c], b[c]), Math.min(Math.max(a[c], b[c]), p[c]))), l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < d) { d = l; best = q; } });
+  return best;
+}
 /* Change objects and keep every wire attached that ended on one of their pins or on a changed wire. */
 function transform(objs, ids, change) {
   const set = new Set(ids), moved = new Map(), k = p => p[0] + '|' + p[1];
   const wires = objs.filter(o => o.k === 'wire'), before = new Map(wires.map(w => [w.id, JSON.parse(JSON.stringify(w.pts))]));
-  const tees = [];
+  const tees = [], where = o => pinsOf(o).map(p => [p.x, p.y]), same = (p, q) => p[0] === q[0] && p[1] === q[1];
+  // Contacts without a wire of their own: pin on pin, and pin on the middle of a wire.
+  const parts = objs.filter(o => o.k === 'sym'), touching = [];
+  for (const o of parts) where(o).forEach((p, i) => {
+    for (const w of wires) if (onWire(p, w) && !same(p, w.pts[0]) && !same(p, w.pts[w.pts.length - 1])) touching.push([o, i, w]);
+    if (set.has(o.id)) for (const q of parts) if (!set.has(q.id)) where(q).forEach((r, j) => { if (same(p, r)) touching.push([o, i, q, j]); });
+  });
   for (const w of wires) for (const e of [0, w.pts.length - 1]) for (const h of wires) if (h !== w && onWire(w.pts[e], h)) tees.push([w, e ? 1 : 0, h]);
   for (const o of objs) if (set.has(o.id)) {
     const old = o.k === 'sym' ? pinsOf(o) : [];
@@ -199,9 +172,11 @@ function transform(objs, ids, change) {
   for (const w of wires) if (!set.has(w.id)) for (const e of [0, 1]) { const to = moved.get(k(w.pts[e ? w.pts.length - 1 : 0])); if (to) drag(w, e, to); }
   for (let n = 0; n < 3; n++) for (const [w, e, h] of tees) {
     const p = w.pts[e ? w.pts.length - 1 : 0]; if (set.has(w.id) || onWire(p, h)) continue;
-    let best, d = Infinity;
-    h.pts.forEach((b, i) => { if (!i) return; const a = h.pts[i - 1], q = [0, 1].map(c => Math.max(Math.min(a[c], b[c]), Math.min(Math.max(a[c], b[c]), p[c]))), l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < d) { d = l; best = q; } });
-    if (best) drag(w, e, best);
+    drag(w, e, closest(p, h));
+  }
+  for (const [o, i, h, j] of touching) {
+    const a = pinsOf(o)[i], p = [a.x, a.y], b = h.k === 'wire' ? null : pinsOf(h)[j], q = b ? [b.x, b.y] : onWire(p, h) ? p : closest(p, h);
+    if (!same(p, q)) objs.push({id: 'w' + Math.random().toString(36).slice(2, 11), k: 'wire', anim: [], pts: route(p, q, [a.dx, a.dy], b && [b.dx, b.dy])});
   }
   return wires.filter(w => JSON.stringify(before.get(w.id)) !== JSON.stringify(w.pts)).map(w => w.id);
 }
@@ -221,4 +196,4 @@ const nextRef = (doc, t) => {
   if (t === 'contact') { const c = s.filter(o => o.t === 'coil').pop(), ref = c ? c.ref : 'K1', n = s.filter(o => o.t === t && o.ref === ref).length + 1; return {ref, val: `${n}3/${n}4`}; }
   const pre = LIB[t].pre; return {ref: pre + (1 + Math.max(0, ...s.filter(o => o.ref?.startsWith(pre)).map(o => parseInt(o.ref.slice(pre.length)) || 0))), val: LIB[t].val};
 };
-if (typeof module !== 'undefined') module.exports = {LIB, pinsOf, parseValue, findNets, simulate, terminalPlan, terminalCsv, check, spice, route, transform, airWires, nextRef, label, symbols};
+if (typeof module !== 'undefined') module.exports = {LIB, natural, terminals, isSwitch, isSource, pinsOf, blockPins, parseValue, findNets, terminalPlan, cablePlan, assignCables, terminalCsv, cableCsv, check, route, transform, airWires, nextRef, label, symbols, bridgePairs};

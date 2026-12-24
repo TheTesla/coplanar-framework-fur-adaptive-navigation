@@ -7,6 +7,7 @@ from pathlib import Path
 from coplanar import bundle, design, load_app, load_devices
 
 HERE = Path(__file__).parent
+PARTS = ("icons.js", "model.js", "sim.js", "qucs-pins.js", "import.js", "draw.js", "samples.js")
 
 
 def plan(dev_id):
@@ -20,10 +21,10 @@ def main(out):
     with ProcessPoolExecutor(4) as pool:
         plans = list(pool.map(plan, load_devices(HERE / "devices.yaml")))
     src = {n: (HERE / "src" / n).read_text(encoding="utf-8") for n in
-           ("index.html", "style.css", "icons.js", "model.js", "draw.js", "samples.js", "app.js")}
+           ("index.html", "style.css", *PARTS, "app.js")}
     runtime = (HERE.parent.parent / "coplanar/data/coplanar.js").read_text(encoding="utf-8")
     data = json.dumps(plans, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    script = "\n".join([runtime, *(src[n] for n in ("icons.js", "model.js", "draw.js", "samples.js")),
+    script = "\n".join([runtime, *(src[n] for n in PARTS),
                         src["app.js"].replace("/*PLANS*/[]", data, 1)])
     html = src["index.html"].replace("/*STYLE*/", src["style.css"]).replace("/*SCRIPT*/", script)
     Path(out).write_text(html, encoding="utf-8")

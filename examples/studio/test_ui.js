@@ -24,7 +24,7 @@ const TESTS = {
     await btn(p, 'simulate'); assert.match(await p.locator('.cam').innerHTML(), /#ffd400/, 'lamp is lit');
     assert.match(await p.locator('.cam').innerText().catch(() => p.locator('.cam').textContent()), /250 mA/);
     await btn(p, 'export_terminals'); const csv = await p.locator('dialog pre').textContent();
-    assert.match(csv, /X1;1;G1:\+;H1:X1;/); await p.click('dialog [data-x]');
+    assert.match(csv, /X1;1;;G1:\+;;;;H1:X1;/); await p.click('dialog [data-x]');
     const [d] = await Promise.all([p.waitForEvent('download'), (async () => { await btn(p, 'export_terminals'); await p.click('[data-dl]'); })()]);
     assert.equal(d.suggestedFilename(), 'Unbenannt.klemmplan.csv'); await p.click('dialog [data-x]');
     await btn(p, 'simulate'); await btn(p, 'to_layout'); assert.equal((await saved(p)).pages[0].objs.filter(o => o.k === 'lay').length, 3);
@@ -36,9 +36,9 @@ const TESTS = {
     assert.ok(d.pages[1].objs.some(o => o.k === 'wire' && o.pts.some(q => q[0] === 260 && q[1] === 410)));
     await p.keyboard.press('Escape'); await p.keyboard.press('Control+z'); assert.equal(JSON.stringify(await saved(p)), before);
     await p.keyboard.press('Control+y'); assert.notEqual(JSON.stringify(await saved(p)), before); await p.keyboard.press('Control+z');
-    const n = (await saved(p)).pages[1].objs.length; await p.click('[data-item=terminal]'); await click(p, 422, 365);
+    const n = (await saved(p)).pages[1].objs.length; await p.click('[data-item=terminal]'); await click(p, 422, 340);
     const e = (await saved(p)).pages[1].objs; assert.equal(e.length, n + 2, 'terminal and second half of the wire');
-    assert.ok(e.some(o => o.t === 'terminal' && o.val === '6' && o.x === 420));
+    assert.ok(e.some(o => o.t === 'terminal' && o.val === '7' && o.x === 420));
   }],
   'text, colours, animation and show': [desktop, async p => {
     await sample(p, 'empty'); await p.click('[data-item=text]'); await click(p, 200, 200);
@@ -64,6 +64,27 @@ const TESTS = {
     await p.setInputFiles('#file', {name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({title: '<img src=x onerror=window.bad=1>', pages: [{objs: [null, {k: 'evil'}, {k: 'rect', x: 0, y: 0, w: 50, h: 50, fill: '"/><script>', color: 5, id: '"><img>', anim: 7}, {k: 'sym', t: '__proto__'}, {k: 'sym', t: 'lamp', ref: '<img src=x onerror=window.bad=1>', x: 'a'}]}]}))});
     await p.waitForTimeout(200); assert.equal(await p.evaluate(() => window.bad), undefined); assert.equal((await saved(p)).pages[0].objs.length, 2);
     await p.setInputFiles('#file', {name: 'y.json', mimeType: 'application/json', buffer: Buffer.from('nope')}); await p.waitForTimeout(100); assert.match(await p.locator('#toast').innerText(), /keine Studio-Datei/);
+  }],
+  'bridges and cables': [desktop, async p => {
+    await sample(p, 'empty'); for (const x of [200, 300, 400]) { await p.click('[data-item=terminal]'); await click(p, x, 300); }
+    await p.keyboard.press('Escape'); await drag(p, [120, 220], [460, 380]); await p.keyboard.press('b'); const t = async () => (await saved(p)).pages[0].objs.filter(o => o.t === 'terminal'); assert.deepEqual((await t()).map(o => !!o.br), [true, true, false]);
+    await p.keyboard.press('k'); assert.match(await p.locator('#toast').innerText(), /Alle belegten/); await click(p, 200, 300); await p.fill('#p-cab', 'W9'); await p.keyboard.press('Tab'); await p.fill('#c-q', '2,5'); await p.keyboard.press('Tab');
+    assert.equal((await saved(p)).cables.W9.q, '2,5'); await p.uncheck('#p-br'); assert.equal((await t())[0].br, undefined);
+  }],
+  'diagram: curves, cursor, slow motion drives the circuit': [desktop, async p => {
+    await sample(p, 'rectifier'); assert.equal(await p.locator('.cam path.w[stroke-width="2"]').count(), 2); await click(p, 1100, 500); await p.click('[data-sig="H2.I"]'); assert.equal((await saved(p)).pages[0].objs.find(o => o.k === 'scope').sig, 'Ue, Ua, H2.I');
+    await p.keyboard.press('Escape'); await p.mouse.move(...await at(p, 900, 300)); assert.match(await p.locator('.cam').textContent(), /Ue -?[\d,]+ m?V/);
+    await btn(p, 'simulate'); const wires = () => p.evaluate(() => [...document.querySelectorAll('.cam path.w:not([stroke-width="2"])')].map(e => e.getAttribute('stroke')).join()); await p.mouse.move(...await at(p, 722, 300)); const a = await wires(); await p.mouse.move(...await at(p, 704, 300)); assert.notEqual(await wires(), a, 'wires show the moment under the pointer');
+    await click(p, 900, 300); const x = () => p.locator('.cam circle[r="5"][stroke="#fff"]').first().getAttribute('cx'), b = await x(); await p.waitForTimeout(300); assert.notEqual(await x(), b, 'plays'); await click(p, 900, 300); const c = await x(); await p.waitForTimeout(150); assert.equal(await x(), c, 'stops');
+    await btn(p, 'simulate'); await btn(p, 'play'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(1300); const e = await x(); await p.waitForTimeout(300); assert.notEqual(await x(), e, 'slow motion runs in the show');
+  }],
+  'import PowerPoint, Qucs-S, connection list, picture': [desktop, async p => {
+    const pages = (await saved(p)).pages.length, give = async f => { await p.setInputFiles('#file', path.join(__dirname, 'fixtures', f)); await p.waitForSelector('dialog[open]'); const t = await p.locator('dialog').innerText(); await p.click('dialog [data-x]'); return t; };
+    assert.match(await give('deck.pptx'), /2 Seiten/); let d = await saved(p); assert.equal(d.pages.length, pages + 2); const [a, b] = d.pages.slice(-2); assert.equal(a.name, 'Anlage im Überblick'); assert.match(a.objs[1].s, /^• Erster Punkt.*\n[^]*\n.*Unterpunkt$/, 'wrapped');
+    const n = {}; for (const o of b.objs) n[o.k] = (n[o.k] || 0) + 1; assert.deepEqual(n, {rect: 7, text: 5, ellipse: 1, arrow: 1, img: 1}); const red = b.objs[0]; assert.equal(red.fill, '#e4002b'); assert.ok(Math.abs(red.w / red.h - 2) < .05);
+    await p.reload(); await p.waitForSelector('.cam [data-id]'); await p.locator('.pages button').last().click(); assert.match(await p.locator('.cam image').getAttribute('href'), /^data:image\/webp/, 'picture survives a reload');
+    assert.match(await give('rc.sch'), /OpAmp/); assert.match(await p.locator('.cam').textContent(), /out/); assert.match(await give('verbindungen.csv'), /12 Verbindungen/); d = await saved(p); assert.equal(d.pages.length, pages + 4);
+    await p.keyboard.press('Control+z'); assert.equal((await saved(p)).pages.length, pages + 3); await p.setInputFiles('#file', {name: 'a.elk', mimeType: '', buffer: Buffer.from('x')}); await p.waitForTimeout(80); assert.match(await p.locator('#toast').innerText(), /Verbindungsliste/);
   }],
   'phone: swipe, pinch, long press, two-finger undo': [phone, async p => {
     assert.equal(await current(p), 1); await swipe(p, -150); assert.equal(await current(p), 2); await swipe(p, 150); assert.equal(await current(p), 1);

@@ -38,7 +38,8 @@ klein: `runtime.py` in Python, `data/coplanar.js` in JavaScript.
 ## Beispielanwendung
 
 [`examples/studio`](examples/studio) ist ein vollständiger kleiner Editor, dessen Bedienung ganz aus COPLANAR kommt:
-Folien, Schaltplan mit Simulation, Schaltschrank und Klemmplan auf einem Blatt. `make studio` baut ihn als eine
+Folien, Schaltplan mit Simulation und Zeitverlauf, Schaltschrank, Klemm- und Kabelplan auf einem Blatt, dazu Import aus
+PowerPoint, Qucs-S und Verbindungslisten. `make studio` baut ihn als eine
 HTML-Datei. `coplanar/data/coplanar.js` ist die Laufzeit für eigene Web-Oberflächen.
 
 ## Wofür der Solver gebraucht wird

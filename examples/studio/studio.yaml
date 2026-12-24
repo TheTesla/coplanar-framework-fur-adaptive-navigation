@@ -16,7 +16,7 @@ actions:
   undo: {label: Rückgängig, group: file, weight: 35, importance: essential, when: mode == 'edit', then: {tool: select, selection: none}, gestures: {two_finger_tap: 1.0}, inverse: redo, shortcut: Ctrl+Z}
   redo: {label: Wiederholen, group: file, weight: 8, when: mode == 'edit', then: {tool: select, selection: none}, gestures: {three_finger_tap: 1.0}, inverse: undo, alternate_of: undo, shortcut: Ctrl+Y}
   new:  {label: Neu oder Beispiel öffnen, group: file, weight: 4, when: mode == 'edit'}
-  open: {label: Datei öffnen, group: file, weight: 4, when: mode == 'edit', shortcut: Ctrl+O}
+  open: {label: Datei öffnen oder importieren, group: file, weight: 4, when: mode == 'edit', shortcut: Ctrl+O}
   save: {label: Als Datei sichern, group: file, weight: 6, importance: essential, when: mode == 'edit', shortcut: Ctrl+S}
 
   play:      {label: Vorführen, group: show, weight: 25, importance: essential, when: mode == 'edit', then: {mode: show, tool: select, selection: none}, shortcut: F5}
@@ -37,6 +37,9 @@ actions:
   to_front:  {label: Nach vorn, group: object, weight: 5, when: selection != 'none'}
   to_back:   {label: Nach hinten, group: object, weight: 4, when: selection != 'none', alternate_of: to_front}
   to_layout: {label: Im Schaltschrank zeigen, group: object, weight: 18, when: "mode == 'edit' and tool == 'select' and selection in ('none', 'part', 'many')", shortcut: l}
+
+  bridge:        {label: Brücke zur nächsten Klemme, group: object, weight: 6, when: "selection in ('part', 'many')", shortcut: b}
+  assign_cables: {label: Kabel zuordnen, group: object, weight: 5, when: "mode == 'edit' and tool == 'select' and selection in ('none', 'part', 'many')", shortcut: k}
 
   next_page: {label: Nächste Seite, group: pages, weight: 20, when: mode == 'edit' and tool == 'select' and selection == 'none', gestures: {swipe_left: 1.0}, inverse: prev_page, shortcut: PageDown}
   prev_page: {label: Vorige Seite, group: pages, weight: 15, when: mode == 'edit' and tool == 'select' and selection == 'none', gestures: {swipe_right: 1.0}, inverse: next_page, shortcut: PageUp}

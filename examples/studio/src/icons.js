@@ -10,6 +10,7 @@ const ICONS = {
   export_terminals: 'M4 4h16v9H4zM4 8.500h16M10 4v9M12 15v6M9 18l3 3 3-3', export_netlist: 'M4 5h10M4 10h7M4 15h10M4 20h6M17 12v8M14 17l3 3 3-3', export_svg: 'M4 4h16v12H4zM4 13l5-4 4 3 3-2 4 3M12 18v4M10 20l2 2 2-2',
   zoom_in: 'M10 4a6 6 0 100 12 6 6 0 000-12M15 15l6 6M10 7v6M7 10h6', zoom_out: 'M10 4a6 6 0 100 12 6 6 0 000-12M15 15l6 6M7 10h6', zoom_fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   open_library: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.500 13v7M13 16.500h7', open_props: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', open_pages: 'M3 7h8v10H3zM13 7h8v10h-8z', open_terminals: 'M4 5h16v14H4zM4 10h16M4 14.500h16M10 5v14',
+  bridge: 'M7 20V9a2 2 0 012-2h6a2 2 0 012 2v11M4 20h6M14 20h6', assign_cables: 'M3 8h6M3 12h6M3 16h6M9 5h5v14H9zM14 12h3a4 4 0 004-4V4',
   __menu__: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[id] || 'M5 5h14v14H5z'}"${id === '__menu__' ? ' stroke-width="4"' : ''}/></svg>`;
