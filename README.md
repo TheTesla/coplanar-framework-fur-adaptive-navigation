@@ -119,3 +119,8 @@ passenden Einzelbefehl; darum muss sich der Anschluss kümmern.
   separaten MILP-Solver bestimmte Optimum, garantiert ist das nicht.
 - Jeder Knopf belegt genau einen quadratischen Platz; Beschriftungen in Leisten werden nicht berechnet.
 - Die App-Modelle decken jeweils eine Auswahl von rund 30 bis 40 Funktionen ab, nicht den ganzen Umfang.
+
+## Lizenz
+
+GNU Affero General Public License, Version 3 oder (nach Wahl) jede spätere Version
+(`AGPL-3.0-or-later`), siehe [LICENSE](LICENSE).
