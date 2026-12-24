@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "coplanar"
+version = "0.1.0"
+description = "Constraint-Oriented Presentation Layer Adaptive Navigation Architecture"
+requires-python = ">=3.10"
+dependencies = ["z3-solver>=4.12", "pyyaml>=6"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+coplanar = "coplanar.cli:main"
+
+[tool.setuptools]
+packages = ["coplanar"]
+[tool.setuptools.package-data]
+coplanar = ["data/*"]

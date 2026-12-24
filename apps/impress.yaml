@@ -1,0 +1,92 @@
+# LibreOffice Impress. "native" holds dispatch commands (.uno:*).
+id: impress
+label: LibreOffice Impress
+
+state:
+  mode: {enum: [edit, text, show], initial: edit}
+  selection: {enum: [none, object], initial: none}
+invariant: implies(mode != 'edit', selection == 'none')
+home: mode == 'edit'
+
+canvas: {min: [180, 150], weight: 400}
+
+actions:
+  undo:   {label: Rückgängig, icon: ↶, group: history, weight: 30, importance: essential, when: mode != 'show',
+           gestures: {two_finger_tap: 1.0}, inverse: redo, shortcut: Ctrl+Z, native: ".uno:Undo", available: width >= 300}
+  redo:   {label: Wiederholen, icon: ↷, group: history, weight: 8, when: mode != 'show',
+           gestures: {three_finger_tap: 1.0}, inverse: undo, alternate_of: undo, shortcut: Ctrl+Y, native: ".uno:Redo", available: width >= 300}
+  save:   {label: Speichern, icon: ⤓, group: file, weight: 10, importance: essential, when: mode == 'edit', shortcut: Ctrl+S, native: ".uno:Save", available: width >= 300}
+  export_pdf: {label: Als PDF exportieren, icon: PDF, group: file, weight: 2, importance: optional, when: mode == 'edit', native: ".uno:ExportToPDF"}
+  search: {label: Suchen und Ersetzen, icon: ⌕, group: file, weight: 3, importance: optional, when: mode == 'edit', shortcut: Ctrl+H, native: ".uno:SearchDialog"}
+
+  start_show: {label: Präsentation starten, icon: ▶, group: show, weight: 15, importance: essential, when: mode == 'edit', then: {mode: show, selection: none},
+               shortcut: F5, native: ".uno:Presentation"}
+  end_show:   {label: Präsentation beenden, icon: ■, group: show, weight: 8, when: mode == 'show', then: {mode: edit}, shortcut: Esc}
+  next_step:  {label: Weiter, icon: ›, group: show, weight: 90, importance: essential, when: mode == 'show',
+               gestures: {swipe_left: 1.0, swipe_up: 0.6}, inverse: prev_step, shortcut: Space}
+  prev_step:  {label: Zurück, icon: ‹, group: show, weight: 30, importance: essential, when: mode == 'show',
+               gestures: {swipe_right: 1.0, swipe_down: 0.6}, inverse: next_step, shortcut: Backspace}
+
+  next_slide: {label: Nächste Folie, icon: ▷, group: slides, weight: 40, when: mode == 'edit' and selection == 'none',
+               gestures: {swipe_left: 1.0, swipe_up: 0.7}, inverse: prev_slide, shortcut: PageDown, native: ".uno:NextSlide"}
+  prev_slide: {label: Vorige Folie, icon: ◁, group: slides, weight: 30, when: mode == 'edit' and selection == 'none',
+               gestures: {swipe_right: 1.0, swipe_down: 0.7}, inverse: next_slide, shortcut: PageUp, native: ".uno:PreviousSlide"}
+  add_slide:  {label: Neue Folie, icon: ＋, group: slides, weight: 18, when: mode == 'edit' and selection == 'none', shortcut: Ctrl+M, native: ".uno:InsertPage"}
+  dup_slide:  {label: Folie duplizieren, icon: ⧉, group: slides, weight: 6, when: mode == 'edit' and selection == 'none', alternate_of: add_slide, native: ".uno:DuplicatePage"}
+  del_slide:  {label: Folie löschen, icon: ⌫, group: slides, weight: 4, when: mode == 'edit' and selection == 'none', danger: true, native: ".uno:DeletePage"}
+  hide_slide: {label: Folie ausblenden, icon: ◌, group: slides, weight: 1, importance: optional, when: mode == 'edit' and selection == 'none', native: ".uno:HideSlide"}
+  master:     {label: Folienmaster, icon: M, group: slides, weight: 1, importance: optional, when: mode == 'edit' and selection == 'none', native: ".uno:SlideMasterPage"}
+
+  add_text:   {label: Textfeld, icon: T, group: insert, weight: 20, when: mode == 'edit' and selection == 'none', then: {mode: text}, shortcut: F2, native: ".uno:Text"}
+  add_image:  {label: Bild einfügen, icon: ▣, group: insert, weight: 14, when: mode == 'edit' and selection == 'none', native: ".uno:InsertGraphic"}
+  add_shape:  {label: Form einfügen, icon: ◇, group: insert, weight: 10, when: mode == 'edit' and selection == 'none', native: ".uno:BasicShapes"}
+  add_table:  {label: Tabelle einfügen, icon: ▦, group: insert, weight: 5, when: mode == 'edit' and selection == 'none', native: ".uno:InsertTable"}
+
+  edit_text:  {label: Text bearbeiten, icon: "T|", group: object, weight: 25, when: selection == 'object', then: {mode: text, selection: none},
+               gestures: {double_tap: 1.0}}
+  delete:     {label: Objekt löschen, icon: ✕, group: object, weight: 10, when: selection == 'object', then: {selection: none}, danger: true, shortcut: Delete, native: ".uno:Delete"}
+  copy:       {label: Kopieren, icon: ⎘, group: object, weight: 14, when: selection == 'object' or mode == 'text', shortcut: Ctrl+C, native: ".uno:Copy"}
+  cut:        {label: Ausschneiden, icon: ✂, group: object, weight: 5, when: selection == 'object' or mode == 'text', alternate_of: copy, shortcut: Ctrl+X, native: ".uno:Cut"}
+  paste:      {label: Einfügen, icon: ⎗, group: insert, weight: 14, when: mode != 'show', shortcut: Ctrl+V, native: ".uno:Paste", available: width >= 300}
+  fill:       {label: Füllfarbe, icon: ◧, group: object, weight: 9, when: selection == 'object', native: ".uno:FillColor"}
+  line:       {label: Linienfarbe, icon: ◫, group: object, weight: 5, when: selection == 'object', alternate_of: fill, native: ".uno:XLineColor"}
+  to_front:   {label: Ganz nach vorn, icon: ⬒, group: object, weight: 4, when: selection == 'object', native: ".uno:BringToFront"}
+  to_back:    {label: Ganz nach hinten, icon: ⬓, group: object, weight: 3, when: selection == 'object', alternate_of: to_front, native: ".uno:SendToBack"}
+
+  bold:       {label: Fett, icon: F, group: text, weight: 16, when: mode == 'text', shortcut: Ctrl+B, native: ".uno:Bold"}
+  italic:     {label: Kursiv, icon: K, group: text, weight: 9, when: mode == 'text', shortcut: Ctrl+I, native: ".uno:Italic"}
+  color:      {label: Schriftfarbe, icon: A, group: text, weight: 8, when: mode == 'text', native: ".uno:Color"}
+  bullets:    {label: Aufzählung, icon: ≔, group: text, weight: 10, when: mode == 'text', native: ".uno:DefaultBullet"}
+  grow:       {label: Schrift größer, icon: A↑, group: text, weight: 9, when: mode == 'text', inverse: shrink, gestures: {pinch_out: 0.7}, native: ".uno:Grow"}
+  shrink:     {label: Schrift kleiner, icon: A↓, group: text, weight: 6, when: mode == 'text', inverse: grow, gestures: {pinch_in: 0.7}, native: ".uno:Shrink"}
+  done_text:  {label: Text fertig, icon: ✓, group: text, weight: 20, importance: essential, when: mode == 'text', then: {mode: edit}, shortcut: Esc}
+
+  zoom_in:    {label: Vergrößern, icon: ⊕, group: view, weight: 12, when: mode == 'edit', gestures: {pinch_out: 1.0}, inverse: zoom_out, native: ".uno:ZoomPlus"}
+  zoom_out:   {label: Verkleinern, icon: ⊖, group: view, weight: 12, when: mode == 'edit', gestures: {pinch_in: 1.0}, inverse: zoom_in, native: ".uno:ZoomMinus"}
+  zoom_fit:   {label: Ganze Folie, icon: ⛶, group: view, weight: 8, when: mode == 'edit', gestures: {double_tap: 0.9}, native: ".uno:ZoomPage"}
+
+events:        # direct manipulation on the canvas
+  tap_object:  {label: Objekt antippen, icon: ◈, when: mode == 'edit', then: {selection: object}}
+  tap_nothing: {label: Leere Fläche antippen, icon: ○, when: selection == 'object', then: {selection: none}}
+
+reserves:
+  - {gestures: [swipe_left, swipe_right, swipe_up, swipe_down], when: selection == 'object', reason: ein Finger verschiebt das gewählte Objekt}
+  - {gestures: [swipe_left, swipe_right, swipe_up, swipe_down, double_tap], when: mode == 'text', reason: Text markieren}
+
+panes:
+  slides:
+    {label: Folienübersicht, icon: ☷, weight: 30, when: mode == 'edit',
+     variants: {full: {edge: left, size: 200}, strip: {edge: bottom, size: 96, value: 0.6}}}
+  properties:
+    {label: Eigenschaften, icon: ⚙, weight: 22, when: mode != 'show', native: ".uno:Sidebar",
+     variants: {full: {edge: right, size: 280}, rail: {edge: right, size: 48, value: 0.3}}}
+  animation:
+    {label: Animation, icon: ✦, weight: 4, importance: optional, when: mode == 'edit', native: ".uno:CustomAnimation",
+     variants: {full: {edge: right, size: 280}}}
+  notes:
+    {label: Notizen, icon: ✎, weight: 12, importance: optional, when: mode == 'show',
+     variants: {full: {edge: right, size: 360}, strip: {edge: bottom, size: 160, value: 0.7}}}
+
+rules:
+  - {id: no-rail-on-phone, expr: "not on(open_properties, rail)", when: width < 600, because: Eine schmale Leiste nimmt dem Handy zu viel Breite}
+  - {id: quiet-show, expr: not button(next_step), when: touch and width >= 300, weight: 20000, because: Während der Präsentation soll nichts ablenken}

@@ -1,0 +1,71 @@
+# Inkscape. "native" holds GAction names, optionally with a parameter.
+id: inkscape
+label: Inkscape
+
+state:
+  tool: {enum: [select, node, pen, rect, ellipse, text], initial: select}
+  selection: {enum: [none, one, many], initial: none}
+invariant: implies(tool in ('pen', 'rect', 'ellipse', 'text'), selection == 'none')
+home: tool == 'select'
+
+canvas: {min: [180, 200], weight: 700}
+
+actions:
+  undo:  {label: Rückgängig, icon: ↶, group: history, weight: 45, importance: essential, gestures: {two_finger_tap: 1.0}, inverse: redo, shortcut: Ctrl+Z, native: "doc.undo"}
+  redo:  {label: Wiederholen, icon: ↷, group: history, weight: 10, gestures: {three_finger_tap: 1.0}, inverse: undo, alternate_of: undo, shortcut: Ctrl+Shift+Z, native: "doc.redo"}
+  save:  {label: Speichern, icon: ⤓, group: file, weight: 10, importance: essential, shortcut: Ctrl+S, native: "win.document-save"}
+  import: {label: Importieren, icon: ⤒, group: file, weight: 4, shortcut: Ctrl+I, native: "win.document-import"}
+  export: {label: Exportieren, icon: ⇥, group: file, weight: 6, shortcut: Ctrl+Shift+E, native: "win.dialog-open('Export')"}
+
+  t_select:  {label: Auswahlwerkzeug, icon: ➤, group: tools, weight: 40, importance: essential, when: tool != 'select', then: {tool: select}, shortcut: S, native: "win.tool-switch('Select')"}
+  t_node:    {label: Knotenwerkzeug, icon: ⟡, group: tools, weight: 25, when: tool != 'node', then: {tool: node}, gestures: {double_tap: 0.8}, shortcut: N, native: "win.tool-switch('Node')"}
+  t_pen:     {label: Bézier-Stift, icon: ✒, group: tools, weight: 20, when: tool != 'pen', then: {tool: pen, selection: none}, shortcut: B, native: "win.tool-switch('Pen')"}
+  t_rect:    {label: Rechteck, icon: ▭, group: tools, weight: 14, when: tool != 'rect', then: {tool: rect, selection: none}, shortcut: R, native: "win.tool-switch('Rect')"}
+  t_ellipse: {label: Ellipse, icon: ◯, group: tools, weight: 10, when: tool != 'ellipse', then: {tool: ellipse, selection: none}, alternate_of: t_rect, shortcut: E, native: "win.tool-switch('Arc')"}
+  t_text:    {label: Text, icon: T, group: tools, weight: 12, when: tool != 'text', then: {tool: text, selection: none}, shortcut: T, native: "win.tool-switch('Text')"}
+
+  select_all: {label: Alles auswählen, icon: ⬚, group: edit, weight: 8, when: tool == 'select', then: {selection: many}, shortcut: Ctrl+A, native: "app.select-all"}
+  copy:      {label: Kopieren, icon: ⎘, group: edit, weight: 14, when: selection != 'none', shortcut: Ctrl+C, native: "app.copy"}
+  cut:       {label: Ausschneiden, icon: ✂, group: edit, weight: 5, when: selection != 'none', then: {selection: none}, alternate_of: copy, shortcut: Ctrl+X, native: "app.cut"}
+  paste:     {label: Einfügen, icon: ⎗, group: edit, weight: 14, when: tool == 'select', then: {selection: one}, shortcut: Ctrl+V, native: "win.paste"}
+  duplicate: {label: Duplizieren, icon: ⧉, group: edit, weight: 14, when: selection != 'none', shortcut: Ctrl+D, native: "app.duplicate"}
+  delete:    {label: Löschen, icon: ✕, group: edit, weight: 12, when: selection != 'none', then: {selection: none}, danger: true, shortcut: Delete, native: "app.delete"}
+
+  union:     {label: Vereinigung, icon: ∪, group: path, weight: 9, when: selection == 'many', then: {selection: one}, shortcut: Ctrl++, native: "app.path-union"}
+  difference: {label: Differenz, icon: ∖, group: path, weight: 8, when: selection == 'many', then: {selection: one}, alternate_of: union, shortcut: Ctrl+-, native: "app.path-difference"}
+  intersection: {label: Überschneidung, icon: ∩, group: path, weight: 5, when: selection == 'many', then: {selection: one}, shortcut: Ctrl+*, native: "app.path-intersection"}
+  exclusion: {label: Exklusion, icon: ⊻, group: path, weight: 2, importance: optional, when: selection == 'many', then: {selection: one}, shortcut: Ctrl+^, native: "app.path-exclusion"}
+  combine:   {label: Kombinieren, icon: ⋈, group: path, weight: 4, when: selection == 'many', then: {selection: one}, shortcut: Ctrl+K, native: "app.path-combine"}
+  to_path:   {label: Objekt in Pfad umwandeln, icon: ∿, group: path, weight: 7, when: selection != 'none', shortcut: Ctrl+Shift+C, native: "app.object-to-path"}
+
+  flip_h:    {label: Horizontal spiegeln, icon: ⇋, group: arrange, weight: 6, when: selection != 'none', shortcut: H, native: "app.object-flip-horizontal"}
+  flip_v:    {label: Vertikal spiegeln, icon: ⥮, group: arrange, weight: 4, when: selection != 'none', alternate_of: flip_h, shortcut: V, native: "app.object-flip-vertical"}
+
+  zoom_in:   {label: Vergrößern, icon: ⊕, group: view, weight: 30, gestures: {pinch_out: 1.0}, inverse: zoom_out, shortcut: "+", native: "win.canvas-zoom-in"}
+  zoom_out:  {label: Verkleinern, icon: ⊖, group: view, weight: 30, gestures: {pinch_in: 1.0}, inverse: zoom_in, shortcut: "-", native: "win.canvas-zoom-out"}
+  zoom_page: {label: Seite einpassen, icon: ⛶, group: view, weight: 10, gestures: {double_tap: 0.7}, shortcut: "5", native: "win.canvas-zoom-page"}
+  zoom_sel:  {label: Auswahl einpassen, icon: ⌖, group: view, weight: 6, when: selection != 'none', gestures: {double_tap: 1.0}, shortcut: "3", native: "win.canvas-zoom-selection"}
+
+events:
+  tap_object:  {label: Objekt antippen, icon: ◈, when: "tool in ('select', 'node')", then: {selection: one}}
+  add_object:  {label: Weiteres Objekt dazu, icon: ◈＋, when: tool == 'select' and selection != 'none', then: {selection: many}}
+  tap_nothing: {label: Leere Fläche antippen, icon: ○, when: selection != 'none', then: {selection: none}}
+
+reserves:
+  - {gestures: [swipe_left, swipe_right, swipe_up, swipe_down], when: true, reason: ein Finger zeichnet oder verschiebt}
+  - {gestures: [double_tap], when: "tool in ('node', 'pen', 'text')", reason: Doppeltippen setzt Knoten oder markiert Text}
+
+panes:
+  fill_stroke:
+    {label: Füllung und Kontur, icon: ◧, weight: 30, native: "win.dialog-open('FillStroke')",
+     variants: {full: {edge: right, size: 300}, rail: {edge: right, size: 48, value: 0.4}}}
+  layers:
+    {label: Ebenen und Objekte, icon: ☰, weight: 14, native: "win.dialog-open('Objects')",
+     variants: {full: {edge: right, size: 260}}}
+  align:
+    {label: Ausrichten, icon: ⫿, weight: 10, when: selection != 'none', native: "win.dialog-open('AlignDistribute')",
+     variants: {full: {edge: right, size: 260}}}
+
+rules:
+  - {id: no-rail-on-phone, expr: "not on(open_fill_stroke, rail)", when: width < 600, because: Eine schmale Leiste nimmt dem Handy zu viel Breite}
+  - {id: delete-visible, expr: button(delete), when: not keyboard, weight: 15000, because: Ohne Tastatur gibt es keine Entf-Taste}

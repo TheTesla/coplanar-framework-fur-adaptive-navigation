@@ -1,0 +1,89 @@
+# Costs are rough estimates in milliseconds per use. They order the channels
+# sensibly; they are NOT measurements. Replace them with your own usage data.
+# slot = edge length of one touch/click target including spacing, in CSS px.
+watch:
+  label: Uhr
+  width: 200
+  height: 240
+  slot: 56
+  inputs: [touch]
+  regions:
+    bottom: {rows: 1, cost: 700}
+  gestures:
+    swipe_left:  {cost: 350, opposite: swipe_right}
+    swipe_right: {cost: 350, opposite: swipe_left}
+    double_tap:  {cost: 400}
+  gesture_budget: 3
+  menu: null
+  alternate_cost: 1100
+  clutter: 3000
+  may_omit: [normal, optional]
+
+phone:
+  label: Handy
+  width: 390
+  height: 760
+  slot: 52
+  inputs: [touch]
+  regions:
+    top:    {rows: 1, cost: 950}     # hard to reach with the thumb
+    bottom: {rows: 1, cost: 600}
+  gestures:
+    swipe_left:       {cost: 350, opposite: swipe_right}
+    swipe_right:      {cost: 350, opposite: swipe_left}
+    swipe_up:         {cost: 400, opposite: swipe_down}
+    swipe_down:       {cost: 400, opposite: swipe_up}
+    pinch_in:         {cost: 450, opposite: pinch_out}
+    pinch_out:        {cost: 450, opposite: pinch_in}
+    double_tap:       {cost: 400}
+    two_finger_tap:   {cost: 500, opposite: three_finger_tap}
+    three_finger_tap: {cost: 600, opposite: two_finger_tap}
+  gesture_budget: 4                  # inverse pairs count once
+  menu: {cost: 1900, max: 40}
+  alternate_cost: 1100
+  clutter: 2500
+  may_omit: [optional]
+
+tablet:
+  label: Tablet
+  width: 1024
+  height: 768
+  slot: 52
+  inputs: [touch, pen]
+  regions:
+    top:  {rows: 1, cost: 750}
+    left: {rows: 1, cost: 650}
+  gestures:
+    swipe_left:       {cost: 380, opposite: swipe_right}
+    swipe_right:      {cost: 380, opposite: swipe_left}
+    swipe_up:         {cost: 430, opposite: swipe_down}
+    swipe_down:       {cost: 430, opposite: swipe_up}
+    pinch_in:         {cost: 450, opposite: pinch_out}
+    pinch_out:        {cost: 450, opposite: pinch_in}
+    double_tap:       {cost: 400}
+    two_finger_tap:   {cost: 450, opposite: three_finger_tap}
+    three_finger_tap: {cost: 500, opposite: two_finger_tap}
+  gesture_budget: 5
+  menu: {cost: 1800, max: 60}
+  alternate_cost: 1100
+  clutter: 1500
+  may_omit: [optional]
+
+desktop:
+  label: Desktop
+  width: 1440
+  height: 900
+  slot: 34
+  inputs: [mouse, keyboard]
+  regions:
+    top:  {rows: 2, cost: 800}
+    left: {rows: 1, cost: 750}
+  gestures:
+    double_tap: {cost: 450}          # double click
+  gesture_budget: 4
+  menu: {cost: 1700, max: 200}
+  alternate_cost: 1300               # split button
+  shortcut_cost: 1000              # fast, but only for those who know it
+  palette_cost: 2600
+  clutter: 400
+  may_omit: []

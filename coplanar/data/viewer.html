@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>COPLANAR Vorschau</title>
+<meta name="claude:search" content="Interaktive Vorschau adaptiver Bedienoberflächen, die ein Constraint-Solver für Uhr, Handy, Tablet und Desktop berechnet hat. Man wählt Anwendung und Gerät, bedient den Geräterahmen mit Tippen, Wischen und langem Druck und sieht, welcher Befehl ausgelöst wird. Weiß, Schwarz und Signalrot, wie ein Schweizer Fahrplan. Auch: adaptive UI demo, responsive toolbar simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#0b0b0b,#f4f4f4);--red:light-dark(#e4002b,#ff4d63);--on:light-dark(#fff,#0e0e0e);--grey:light-dark(#616161,#a8a8a8);--soft:light-dark(#efefef,#1f1f1f);--line:light-dark(#cfcfcf,#3a3a3a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:0 max(16px,3vw) 48px}
+header{border-top:12px solid var(--ink);padding:20px 0 16px}
+h1{font-size:clamp(32px,5vw,48px);font-stretch:112%;font-weight:800;line-height:1.05;margin:0 0 6px}
+h2{font-size:22px;font-stretch:112%;font-weight:800;line-height:1.15;margin:0 0 10px}
+p{margin:0 0 10px;max-width:68ch}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.pick{display:flex;flex-wrap:wrap;gap:0 24px;border-top:2px solid var(--ink)}
+.pick div{display:flex;flex-wrap:wrap}
+.pick button{min-height:46px;padding:0 14px 0 0;margin-right:10px;color:var(--grey);border-bottom:4px solid transparent}
+.pick [aria-pressed=true]{color:var(--ink);font-weight:700;border-color:var(--red)}
+.work{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:20px 0 32px}
+@media(min-width:1000px){.work{grid-template-columns:300px minmax(0,1fr)}.work .side{order:-1}}
+.stage{display:flex;justify-content:center;align-items:flex-start;background:var(--soft);padding:16px;overflow:hidden}
+.fit{position:relative;flex:none}
+.dev{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;background:var(--bg);border:2px solid var(--ink);border-radius:14px;overflow:hidden;user-select:none;-webkit-user-select:none;font-size:14px}
+.bar{display:flex;flex-wrap:wrap;background:var(--bg);flex:none}
+.bar.top{border-bottom:1px solid var(--line)}.bar.bottom{border-top:1px solid var(--line);justify-content:center}
+.bar.left{flex-direction:column;flex-wrap:nowrap;border-right:1px solid var(--line)}
+.bar button{width:var(--s);height:var(--s);display:grid;place-items:center;position:relative;font-size:calc(var(--s)*.4);font-weight:600;line-height:1;-webkit-touch-callout:none}
+.bar button:hover,.sheet button:hover{background:var(--soft)}
+.bar button:active{background:var(--red);color:var(--on)}
+.bar .alt::after{content:"";position:absolute;right:5px;bottom:5px;border:4px solid transparent;border-right-color:var(--red);border-bottom-color:var(--red)}
+.mid{flex:1;display:flex}
+.pane{flex:none;border:0 solid var(--line);padding:10px;overflow:hidden;background:var(--bg)}
+.pane b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pane i{display:block;height:26px;margin-top:8px;background:var(--soft)}
+.pane.h i{display:inline-block;width:84px;height:44px;margin-right:8px}
+.canvas{flex:1;position:relative;background:var(--soft);touch-action:none;overflow:hidden;display:grid;place-items:center;cursor:crosshair}
+.canvas svg{width:88%;height:88%;transition:transform .2s;pointer-events:none}.canvas .obj{pointer-events:auto;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.canvas svg{transition:none}}
+.sheet{position:absolute;inset:auto 0 0 0;max-height:72%;overflow:auto;background:var(--bg);border-top:4px solid var(--red);padding:6px 0}
+.sheet button{display:flex;gap:12px;align-items:center;width:100%;min-height:46px;padding:4px 16px;text-align:left}
+.sheet span{width:30px;text-align:center;font-weight:700}
+.log{font-weight:700;min-height:3.2em;border-left:0;border-top:4px solid var(--red);padding-top:8px;margin:0 0 18px;overflow-wrap:anywhere}
+.log small{display:block;font-weight:400;font-size:14px;color:var(--grey)}
+.keys{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.keys button{min-height:44px;padding:6px 12px;border:1px solid var(--ink);text-align:left;font-size:15px;line-height:1.25}
+.keys button small{display:block;font-size:13px;color:var(--grey)}
+.state{font-size:15px;color:var(--grey);margin-bottom:18px}.state b{color:var(--ink)}
+.no{padding:18px;max-width:560px;align-self:center}.no li{margin:6px 0}
+section{border-top:2px solid var(--ink);padding:16px 0 28px}
+table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-weight:700}th,td{padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+code{overflow-wrap:anywhere;font-size:14px}pre{white-space:pre-wrap;font:15px/1.5 Archivo,Arial,sans-serif;margin:0 0 18px;overflow-wrap:anywhere}
+details summary{cursor:pointer;min-height:44px;font-weight:700}
+@media(max-width:600px){thead{display:none}tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}td{border:0;padding:2px 0}td:first-child{font-weight:700}}
+</style></head><body><main>
+<header><h1>Eine Anwendung, vier Oberflächen</h1>
+<p>Jede Oberfläche hat der Solver aus derselben Beschreibung berechnet. Tippen, wischen, mit zwei Fingern zoomen. Ein rotes Eck am Knopf heißt: lange drücken für die Zweitbelegung.</p></header>
+<div class="pick"><div id="apps" role="group" aria-label="Anwendung"></div><div id="devs" role="group" aria-label="Gerät"></div></div>
+<div class="work"><div class="stage" id="stage"></div><div class="side" id="side"></div></div>
+<section id="why"><h2>Warum sieht das so aus?</h2><div id="answers"></div></section>
+<section><details><summary id="count"></summary><table><thead><tr><th>Funktion</th><th>Wege dorthin</th><th>Befehl der Anwendung</th></tr></thead><tbody id="ways"></tbody></table></details></section>
+</main><script>{
+const DATA=/*DATA*/[];
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const GEST={swipe_left:'Nach links wischen',swipe_right:'Nach rechts wischen',swipe_up:'Nach oben wischen',swipe_down:'Nach unten wischen',pinch_in:'Zwei Finger zusammen',pinch_out:'Zwei Finger auseinander',double_tap:'Doppelt tippen',two_finger_tap:'Mit zwei Fingern tippen',three_finger_tap:'Mit drei Fingern tippen'};
+const REG={top:'Leiste oben',bottom:'Leiste unten',left:'Leiste links',right:'Leiste rechts'};
+let app=DATA[0].app.id,dev=DATA.some(d=>d.device.id==='phone')?'phone':DATA[0].device.id,B,state,sheet=null,zoom=1,page=3,turn=0,log='';
+// The same small expression tree that the solver used, evaluated for the current state.
+const ev=(n,e)=>{const[o,...a]=n,v=i=>ev(a[i],e);switch(o){case'lit':return a[0];case'var':return e[a[0]];case'and':return a.every(x=>ev(x,e));case'or':return a.some(x=>ev(x,e));case'not':return!v(0);case'call':return!v(1)||v(2);case'==':return v(0)===v(1);case'!=':return v(0)!==v(1);case'<':return v(0)<v(1);case'<=':return v(0)<=v(1);case'>':return v(0)>v(1);case'>=':return v(0)>=v(1);case'+':return v(0)+v(1);case'-':return v(0)-v(1)}};
+const act=i=>B.actions[i]||B.events[i], on=i=>ev(act(i).when,state), chans=i=>B.plan.placements[i]||[];
+const find=(k,f,v)=>Object.keys(B.actions).find(i=>on(i)&&chans(i).some(c=>c.kind===k&&c[f]===v));
+const run=(i,via)=>{const a=act(i);if(!on(i))return;const s={...state};for(const k in a.then)s[k]=ev(a.then[k],state);state=s;
+  if(i==='zoom_in')zoom=Math.min(2.4,zoom*1.25);if(i==='zoom_out')zoom=Math.max(.4,zoom/1.25);if(/^zoom_(fit|page|all|sel)$/.test(i))zoom=1;if(/^next_/.test(i))page=Math.min(12,page+1);if(/^prev_/.test(i))page=Math.max(1,page-1);if(i==='rotate')turn+=90;
+  sheet=a.pane||null;log=`${esc(a.label)}<small>${esc(via)}${a.native?' · <code>'+esc(a.native)+'</code>':''}</small>`;draw()};
+const gesture=g=>{const i=find('gesture','gesture',g);if(i)run(i,GEST[g]);else{log=`${GEST[g]}<small>hier nicht belegt</small>`;draw()}};
+const ART={impress:()=>`<rect width="400" height="225" fill="var(--bg)" stroke="var(--line)"/><text x="28" y="52" font-size="26" font-weight="800" fill="var(--ink)">Folie ${page}</text><rect x="28" y="72" width="170" height="10" fill="var(--line)"/><rect x="28" y="92" width="140" height="10" fill="var(--line)"/><rect x="28" y="112" width="155" height="10" fill="var(--line)"/><g class="obj"><circle cx="300" cy="130" r="58" fill="var(--red)"/></g>`,
+ inkscape:()=>`<rect width="400" height="225" fill="var(--bg)" stroke="var(--line)"/><path d="M20 190C90 60 160 220 220 90" fill="none" stroke="var(--ink)" stroke-width="6"/><g class="obj"><path d="M300 40l24 50 54 7-39 38 9 54-48-26-48 26 9-54-39-38 54-7z" fill="var(--red)"/></g>`,
+ 'qucs-s':()=>state.view==='result'?`<rect width="400" height="225" fill="var(--bg)" stroke="var(--line)"/><path d="M40 20V195H380" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="M40 60H190C230 60 240 100 270 140L330 190" fill="none" stroke="var(--red)" stroke-width="4"/><text x="300" y="215" font-size="14" fill="var(--ink)">f / Hz</text>`:`<rect width="400" height="225" fill="var(--bg)" stroke="var(--line)"/><g fill="none" stroke="var(--ink)" stroke-width="3"><path d="M70 95V60H150M250 60H320V95M320 111V180M70 145V180H320M195 180V196M178 196H212M185 203H205M192 210H198M296 95H344M296 111H344"/><circle cx="70" cy="120" r="25"/></g><g class="obj" transform="rotate(${turn} 200 60)"><rect x="150" y="30" width="100" height="60" fill="transparent"/><rect x="150" y="44" width="100" height="32" fill="var(--bg)" stroke="var(--red)" stroke-width="4"/></g><text x="190" y="28" font-size="15" fill="var(--ink)">R1</text><text x="352" y="108" font-size="15" fill="var(--ink)">C1</text>`};
+const btn=i=>{if(i==='__menu__')return`<button data-menu aria-label="Menü" title="Menü">⋯</button>`;const a=act(i),g=find('alternate','host',i);return`<button data-a="${esc(i)}"${g?` class="alt" data-alt="${esc(g)}"`:''} aria-label="${esc(a.label+(g?', lang drücken: '+act(g).label:''))}" title="${esc(a.label+(g?' (lang: '+act(g).label+')':''))}">${esc(a.icon)}</button>`};
+const bar=r=>{const b=B.plan.bars[r];if(!b)return'';const s=B.device.slot*b.rows;return`<div class="bar ${r}" style="${r==='left'||r==='right'?'width':'min-height'}:${s}px">${b.actions.filter(i=>i==='__menu__'||on(i)).map(btn).join('')}</div>`};
+const pane=e=>Object.values(B.panes).filter(p=>p.edge===e&&ev(p.when,state)).map(p=>{const h=e==='top'||e==='bottom';return`<div class="pane${h?' h':''}" style="${h?'height':'width'}:${p.size}px;border-${{left:'right',right:'left',top:'bottom',bottom:'top'}[e]}-width:1px">${p.size>60?`<b>${esc(p.label)}</b>`:''}${'<i></i>'.repeat(h?12:9)}</div>`}).join('');
+const sheets=()=>{if(!sheet)return'';if(sheet==='__menu__')return`<div class="sheet">${B.plan.menu.filter(on).map(i=>`<button data-a="${esc(i)}"><span>${esc(act(i).icon)}</span>${esc(act(i).label)}</button>`).join('')||'<button>Hier gibt es keine weiteren Einträge</button>'}</div>`;return`<div class="sheet"><button data-close><span>×</span><b>${esc(B.panes[sheet].label)}</b></button>${'<div class="pane"><i style="margin:0"></i></div>'.repeat(4)}</div>`};
+const fit=()=>{const f=document.querySelector('.fit');if(!f||!B)return;const w=$('stage').clientWidth-32,k=Math.min(1,w/B.device.width,Math.max(420,innerHeight-120)/B.device.height);f.style.width=B.device.width*k+'px';f.style.height=B.device.height*k+'px';f.firstElementChild.style.transform=`scale(${k})`};
+const draw=()=>{
+  const d=B.device;
+  if(B.infeasible){$('stage').innerHTML=`<div class="no"><h2>Dafür gibt es keine Oberfläche</h2><p>Der Solver hat bewiesen, dass sich diese Forderungen auf dem Gerät „${esc(d.label)}“ widersprechen:</p><ul>${B.infeasible.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>`;$('side').innerHTML='<p>Lösung: weniger Funktionen als unverzichtbar einstufen, den Platz für die Arbeitsfläche senken oder das Gerät ausschließen.</p>';return}
+  $('stage').innerHTML=`<div class="fit"><div class="dev" style="width:${d.width}px;height:${d.height}px;--s:${d.slot}px">${bar('top')}<div class="mid">${bar('left')}${pane('left')}<div class="canvas" id="canvas"><svg viewBox="0 0 400 225" style="transform:scale(${zoom})">${(ART[B.app.id]||ART.inkscape)()}</svg></div>${pane('right')}${bar('right')}</div>${pane('bottom')}${bar('bottom')}${sheets()}</div></div>`;
+  const gs=Object.keys(GEST).map(g=>[g,find('gesture','gesture',g)]).filter(x=>x[1]);
+  $('side').innerHTML=`<div class="log" role="status">${log||'Noch nichts ausgelöst<small>Probier den Geräterahmen aus.</small>'}</div>
+  <div class="state">${Object.entries(state).map(([k,v])=>`${esc(k)}: <b>${esc(v===true?'ja':v===false?'nein':v)}</b>`).join(' · ')}</div>
+  <h2>Gesten in dieser Situation</h2><div class="keys">${gs.map(([g,i])=>`<button data-g="${g}">${esc(act(i).label)}<small>${GEST[g]}</small></button>`).join('')||'<p>Keine. Alles liegt auf Knöpfen, im Menü oder auf der Tastatur.</p>'}</div>
+  <h2>Auf der Arbeitsfläche</h2><div class="keys">${Object.keys(B.events).filter(on).map(i=>`<button data-a="${esc(i)}">${esc(act(i).label)}</button>`).join('')||'<p>Hier wartet kein Ereignis.</p>'}</div>`;
+  fit()};
+const load=()=>{B=DATA.find(d=>d.app.id===app&&d.device.id===dev);sheet=null;zoom=1;page=3;turn=0;log='';
+  const uniq=k=>[...new Map(DATA.map(d=>[d[k].id,d[k].label])).entries()];
+  $('apps').innerHTML=uniq('app').map(([i,l])=>`<button data-app="${esc(i)}" aria-pressed="${i===app}">${esc(l)}</button>`).join('');
+  $('devs').innerHTML=uniq('device').map(([i,l])=>`<button data-dev="${esc(i)}" aria-pressed="${i===dev}">${esc(l)}</button>`).join('');
+  state=B.state?Object.fromEntries(Object.entries(B.state).map(([k,v])=>[k,v.initial])):{};
+  const name=c=>({bar:REG[c.region],gesture:GEST[c.gesture],alternate:c.host&&'Lang auf „'+(act(c.host)||{}).label+'“',menu:'Menü',shortcut:c.keys,palette:'Befehlssuche',docked:'immer sichtbar'})[c.kind];
+  const ids=Object.keys(B.actions||{});$('ways').parentElement.parentElement.parentElement.hidden=!ids.length;
+  $('count').textContent=`Alle ${ids.length} erreichbaren Funktionen${B.plan&&B.plan.omitted.length?`, ${B.plan.omitted.length} weitere bewusst weggelassen`:''}`;
+  $('ways').innerHTML=ids.map(i=>`<tr><td>${esc(act(i).label)}</td><td>${chans(i).map(c=>esc(name(c))).join(', ')}</td><td><code>${esc(act(i).native||'')}</code></td></tr>`).join('');
+  const an=B.answers||[];$('why').hidden=!an.length;$('answers').innerHTML=an.map(x=>`<p><b><code>${esc(x.q)}</code></b></p><pre>${esc(x.a)}</pre>`).join('');
+  draw()};
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.app){app=d.app;load()}else if(d.dev){dev=d.dev;load()}else if(d.g)gesture(d.g);else if('menu'in d){sheet=sheet?null:'__menu__';draw()}else if('close'in d){sheet=null;draw()}else if(d.a)run(d.a,B.events[d.a]?'Ereignis auf der Arbeitsfläche':t.closest('.sheet')?'Menü':t.closest('.bar')?REG[t.closest('.bar').classList[1]]:'')});
+let hold;const alt=t=>{run(t.dataset.alt,'Lang gedrückt: '+act(t.dataset.a).label);addEventListener('pointerup',()=>setTimeout(()=>swallow=false,50),{once:true});swallow=true};
+let swallow=false;document.addEventListener('click',e=>{if(swallow){e.stopPropagation();swallow=false}},true);
+$('stage').addEventListener('contextmenu',e=>{const t=e.target.closest('[data-alt]');if(t||e.target.closest('.canvas'))e.preventDefault();if(t&&e.pointerType!=='touch'){clearTimeout(hold);run(t.dataset.alt,'Rechtsklick: '+act(t.dataset.a).label)}});
+// Gesture recognition on the canvas; the canvas is redrawn, so listeners sit on the stage.
+let pts=new Map(),max=0,first,far=false,last=0;const gap=()=>{const[a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+$('stage').addEventListener('pointerdown',e=>{const t=e.target.closest('[data-alt]');if(t&&e.button===0){hold=setTimeout(()=>alt(t),500);return}
+  if(!e.target.closest('.canvas'))return;if(!pts.size){max=0;far=false;first={x:e.clientX,y:e.clientY,obj:!!e.target.closest('.obj')}}pts.set(e.pointerId,{x:e.clientX,y:e.clientY});max=Math.max(max,pts.size);if(pts.size===2)first.gap=gap()});
+addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2&&max===2&&!far){const r=gap()/first.gap;if(r>1.25||r<.8){far=true;gesture(r>1?'pinch_out':'pinch_in')}}});
+addEventListener('pointercancel',e=>{clearTimeout(hold);pts.delete(e.pointerId)});
+addEventListener('pointerup',e=>{clearTimeout(hold);if(!pts.delete(e.pointerId)||pts.size||far)return;
+  if(max===2)return gesture('two_finger_tap');if(max>2)return gesture('three_finger_tap');
+  const x=e.clientX-first.x,y=e.clientY-first.y;if(Math.hypot(x,y)>32)return gesture(Math.abs(x)>Math.abs(y)?x<0?'swipe_left':'swipe_right':y<0?'swipe_up':'swipe_down');
+  if(sheet){sheet=null;return draw()}
+  const now=performance.now();if(now-last<320){last=0;return gesture('double_tap')}last=now;
+  const i=['placed',...(first.obj?['tap_object','tap_component']:['tap_nothing'])].find(i=>B.events[i]&&on(i));if(i)run(i,'Ereignis auf der Arbeitsfläche')});
+$('stage').addEventListener('wheel',e=>{if(e.ctrlKey&&e.target.closest('.canvas')){e.preventDefault();if(performance.now()-last>250){last=performance.now();gesture(e.deltaY<0?'pinch_out':'pinch_in')}}},{passive:false});
+addEventListener('resize',fit);load();
+}</script></body></html>

@@ -1,0 +1,69 @@
+# Qucs-S. "native" holds the Qt slots of QucsApp.
+id: qucs-s
+label: Qucs-S
+
+state:
+  view: {enum: [schematic, result], initial: schematic}
+  tool: {enum: [select, wire, place], initial: select}
+  selection: {bool: true, initial: false}
+  running: {bool: true, initial: false}
+invariant: implies(selection, tool == 'select' and view == 'schematic') and implies(view == 'result', tool == 'select') and implies(running, tool == 'select')
+home: view == 'schematic' and tool == 'select' and not running
+
+canvas: {min: [180, 200], weight: 600}
+
+actions:
+  undo: {label: Rückgängig, icon: ↶, group: history, weight: 30, importance: essential, when: view == 'schematic' and not running, gestures: {two_finger_tap: 1.0}, inverse: redo, shortcut: Ctrl+Z, native: slotEditUndo}
+  redo: {label: Wiederholen, icon: ↷, group: history, weight: 7, when: view == 'schematic' and not running, gestures: {three_finger_tap: 1.0}, inverse: undo, alternate_of: undo, shortcut: Ctrl+Y, native: slotEditRedo}
+  save: {label: Speichern, icon: ⤓, group: file, weight: 10, importance: essential, shortcut: Ctrl+S, native: slotFileSave}
+  open: {label: Öffnen, icon: ⤒, group: file, weight: 5, when: not running, shortcut: Ctrl+O, native: slotFileOpen}
+
+  simulate: {label: Simulieren, icon: ▶, group: sim, weight: 35, importance: essential, when: tool == 'select' and not running, then: {running: true, selection: false}, shortcut: F2, native: slotSimulate}
+  stop:     {label: Simulation abbrechen, icon: ■, group: sim, weight: 6, importance: essential, when: running, then: {running: false}, native: slotStopSimulation}
+  dc_bias:  {label: Arbeitspunkt berechnen, icon: DC, group: sim, weight: 8, when: tool == 'select' and not running and view == 'schematic', then: {running: true, selection: false}, alternate_of: simulate, shortcut: F8, native: slotDCbias}
+  tune:     {label: Abgleich, icon: ⎚, group: sim, weight: 6, importance: optional, when: not running and view == 'schematic', native: slotTune}
+  toggle_view: {label: Ergebnis zeigen, icon: ⇄, group: sim, weight: 30, when: view == 'schematic' and tool == 'select' and not running, then: {view: result, selection: false},
+                native: slotToPage}
+  back_view: {label: Zurück zum Schaltplan, icon: ⇠, group: sim, weight: 30, importance: essential, when: view == 'result', then: {view: schematic}, gestures: {swipe_right: 1.0}, native: slotToPage}
+
+  t_select: {label: Auswählen, icon: ➤, group: tools, weight: 25, importance: essential, when: tool != 'select', then: {tool: select}, shortcut: Esc, native: slotSelect}
+  t_wire:   {label: Leitung, icon: ⌐, group: tools, weight: 40, when: view == 'schematic' and tool != 'wire' and not running, then: {tool: wire, selection: false}, shortcut: Ctrl+E, native: slotSetWire}
+  ground:   {label: Masse, icon: ⏚, group: tools, weight: 16, when: view == 'schematic' and not running, then: {tool: place, selection: false}, shortcut: Ctrl+G, native: slotInsertGround}
+  port:     {label: Anschluss, icon: ⊸, group: tools, weight: 6, when: view == 'schematic' and not running, then: {tool: place, selection: false}, alternate_of: ground, native: slotInsertPort}
+  label:    {label: Leitungsname, icon: N, group: tools, weight: 12, when: view == 'schematic' and not running, then: {tool: place, selection: false}, shortcut: Ctrl+L, native: slotInsertLabel}
+  equation: {label: Gleichung, icon: ƒ, group: tools, weight: 8, when: view == 'schematic' and not running, then: {tool: place, selection: false}, native: slotInsertEquation}
+
+  rotate:   {label: Drehen, icon: ⟳, group: object, weight: 25, when: selection, gestures: {double_tap: 0.7}, shortcut: Ctrl+R, native: slotEditRotate}
+  mirror_x: {label: An X-Achse spiegeln, icon: ⥮, group: object, weight: 6, when: selection, shortcut: Ctrl+J, native: slotEditMirrorX}
+  mirror_y: {label: An Y-Achse spiegeln, icon: ⇋, group: object, weight: 6, when: selection, alternate_of: mirror_x, shortcut: Ctrl+M, native: slotEditMirrorY}
+  copy:     {label: Kopieren, icon: ⎘, group: object, weight: 12, when: selection, shortcut: Ctrl+C, native: slotEditCopy}
+  cut:      {label: Ausschneiden, icon: ✂, group: object, weight: 4, when: selection, then: {selection: false}, alternate_of: copy, shortcut: Ctrl+X, native: slotEditCut}
+  paste:    {label: Einfügen, icon: ⎗, group: tools, weight: 10, when: view == 'schematic' and not running, then: {tool: place, selection: false}, shortcut: Ctrl+V, native: slotEditPaste}
+  delete:   {label: Löschen, icon: ✕, group: object, weight: 14, when: selection, then: {selection: false}, danger: true, shortcut: Delete, native: slotEditDelete}
+  activate: {label: Aktiv / inaktiv, icon: ◐, group: object, weight: 6, importance: optional, when: selection, shortcut: Ctrl+D, native: slotEditActivate}
+  into:     {label: In Subschaltung, icon: ↳, group: object, weight: 5, when: selection, native: slotIntoHierarchy}
+
+  marker:   {label: Marker setzen, icon: ⌖, group: result, weight: 20, when: view == 'result' and not running, shortcut: Ctrl+B, native: slotSetMarker}
+  csv:      {label: Als CSV exportieren, icon: CSV, group: result, weight: 6, when: view == 'result' and not running, native: slotExportGraphAsCsv}
+
+  zoom_in:  {label: Vergrößern, icon: ⊕, group: view, weight: 25, gestures: {pinch_out: 1.0}, inverse: zoom_out, shortcut: "+", native: slotZoomIn}
+  zoom_out: {label: Verkleinern, icon: ⊖, group: view, weight: 25, gestures: {pinch_in: 1.0}, inverse: zoom_in, shortcut: "-", native: slotZoomOut}
+  zoom_all: {label: Alles zeigen, icon: ⛶, group: view, weight: 15, gestures: {double_tap: 1.0}, shortcut: "0", native: slotShowAll}
+
+events:
+  tap_component: {label: Bauteil antippen, icon: ◈, when: view == 'schematic' and tool == 'select' and not running, then: {selection: true}}
+  tap_nothing:   {label: Leere Fläche antippen, icon: ○, when: selection, then: {selection: false}}
+  placed:        {label: Bauteil absetzen, icon: ⊹, when: tool == 'place', then: {tool: select}}
+  sim_done:      {label: Simulation fertig, icon: ⚑, when: running, then: {running: false, view: result, selection: false}}
+
+reserves:
+  - {gestures: [swipe_left, swipe_right, swipe_up, swipe_down], when: view == 'schematic', reason: ein Finger verschiebt Bauteile oder zieht Leitungen}
+  - {gestures: [double_tap], when: selection or tool == 'wire', reason: Doppeltippen öffnet Bauteilwerte oder beendet die Leitung}
+
+panes:
+  components:
+    {label: Bauteile, icon: ⊞, weight: 45, when: view == 'schematic' and not running,
+     variants: {full: {edge: left, size: 220}, strip: {edge: bottom, size: 84, value: 0.5}}}
+  projects:
+    {label: Projekte, icon: ☰, weight: 8, native: slotViewBrowseDock,
+     variants: {full: {edge: left, size: 200}}}
